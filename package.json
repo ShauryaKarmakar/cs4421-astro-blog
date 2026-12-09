@@ -20,10 +20,10 @@
   },
   "dependencies": {
     "@astrojs/mdx": "^8.1.6",
-    "@astrojs/node": "^11.1.14",
-    "@astrojs/rss": "^4.0.19",
-    "@astrojs/sitemap": "^3.7.6",
-    "astro": "^7.4.13",
+    "@astrojs/node": "^11.1.15",
+    "@astrojs/rss": "^4.0.20",
+    "@astrojs/sitemap": "^3.7.7",
+    "astro": "^7.4.14",
     "bcryptjs": "^3.0.3",
     "pg": "^8.23.1",
     "sharp": "^0.35.6"
