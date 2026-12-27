@@ -163,8 +163,21 @@ export const authLimiter = new RateLimiter(15 * 60 * 1000, 5);
  * Extracts the remote client IP from request headers.
  * CloudFront appends the viewer IP and the ALB preserves the header, so the rightmost
  * non-empty IP entry is the viewer IP and client-supplied prefix entries are ignored.
+ *
+ * On hosts whose own proxy is the last X-Forwarded-For entry (Render), that rule would
+ * put every visitor in one bucket. There, CLIENT_IP_HEADER names the header the host's
+ * edge sets itself (cf-connecting-ip). Only set it when the edge overwrites any value
+ * supplied by the client; it is unset by default.
  */
 export function getClientIP(request: Request): string {
+  const trustedHeader = process.env.CLIENT_IP_HEADER?.trim();
+  if (trustedHeader) {
+    const trustedIp = request.headers.get(trustedHeader)?.trim();
+    if (trustedIp) {
+      return trustedIp;
+    }
+  }
+
   const forwarded = request.headers.get('x-forwarded-for');
   if (forwarded) {
     const parts = forwarded

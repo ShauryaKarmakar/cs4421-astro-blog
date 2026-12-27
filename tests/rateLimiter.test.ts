@@ -1,5 +1,35 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RateLimiter, getClientIP } from '../src/lib/rateLimiter';
+
+describe('getClientIP with CLIENT_IP_HEADER', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  const request = (headers: Record<string, string>) =>
+    new Request('https://example.test', { headers });
+
+  it('separates visitors who share the same proxy hop', () => {
+    vi.stubEnv('CLIENT_IP_HEADER', 'cf-connecting-ip');
+    const proxyHop = '198.51.100.1, 10.0.0.1';
+    expect(
+      getClientIP(request({ 'cf-connecting-ip': '203.0.113.7', 'x-forwarded-for': proxyHop })),
+    ).toBe('203.0.113.7');
+    expect(
+      getClientIP(request({ 'cf-connecting-ip': '203.0.113.8', 'x-forwarded-for': proxyHop })),
+    ).toBe('203.0.113.8');
+  });
+
+  it('falls back to X-Forwarded-For when the header is missing', () => {
+    vi.stubEnv('CLIENT_IP_HEADER', 'cf-connecting-ip');
+    expect(getClientIP(request({ 'x-forwarded-for': '203.0.113.9' }))).toBe('203.0.113.9');
+  });
+
+  it('ignores the header unless it is configured', () => {
+    vi.stubEnv('CLIENT_IP_HEADER', '');
+    expect(
+      getClientIP(request({ 'cf-connecting-ip': '1.2.3.4', 'x-forwarded-for': '203.0.113.9' })),
+    ).toBe('203.0.113.9');
+  });
+});
 
 describe('getClientIP', () => {
   it('extracts a single IP from X-Forwarded-For', () => {
