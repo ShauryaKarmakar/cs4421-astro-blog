@@ -1,0 +1,36 @@
+# Free hosting: Render (web service) + the existing Supabase free project.
+# Render builds the same dockerfile that ECS used. No AWS resources are needed.
+# Setup steps: docs/render-deployment.md
+services:
+  - type: web
+    name: unibudget
+    runtime: docker
+    plan: free
+    # Cannot be changed later. Pick the region closest to the Supabase project.
+    region: frankfurt
+    branch: main
+    dockerfilePath: ./dockerfile
+    # Liveness only, so a paused Supabase project does not fail a deploy.
+    healthCheckPath: /api/live
+    # Not checksPass: the old AWS blog workflow runs on main and now fails.
+    autoDeployTrigger: commit
+    envVars:
+      - key: PGHOST
+        sync: false
+      - key: PGPORT
+        value: "5432"
+      - key: PGDATABASE
+        value: postgres
+      # unibudget_app.<project-ref>, never the postgres administrator.
+      - key: PGUSER
+        sync: false
+      - key: PGPASSWORD
+        sync: false
+      - key: PGSSLMODE
+        value: verify-full
+      - key: SUPABASE_CA_CERT
+        sync: false
+      # Render's proxy is the last X-Forwarded-For hop, so the login limiter
+      # reads the visitor IP from the header set by Render's edge instead.
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
