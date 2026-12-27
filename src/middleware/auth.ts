@@ -65,7 +65,7 @@ export const onRequest = defineMiddleware((context, next) => {
     }
 
     // Define the protected paths
-    const protectedPaths = ['/dashboard', '/transactions', '/budgets'];
+    const protectedPaths = ['/dashboard', '/transactions', '/budgets', '/account'];
 
     // Check if the current path starts with any of the protected paths
     const isProtected = protectedPaths.some((path) => pathname.startsWith(path));

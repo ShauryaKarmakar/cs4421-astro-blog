@@ -2,8 +2,9 @@
 import type { APIRoute } from 'astro';
 import { pool } from '@/lib/db';
 import { hashPassword } from '@/lib/auth';
-import { MAX_REGISTRATION_PASSWORD_BYTES, parseCredentials } from '@/lib/authApi';
+import { newPasswordError, parseCredentials } from '@/lib/authApi';
 import { APP_CURRENCY } from '@/lib/currencyFormatting';
+import { generateRecoveryCode, hashRecoveryCode } from '@/lib/recoveryCode';
 import { createSession, setSessionCookie } from '@/lib/session';
 import { authLimiter, getClientIP } from '@/lib/rateLimiter';
 import { logServerError } from '@/lib/serverLogger';
@@ -49,30 +50,18 @@ export const POST: APIRoute = async ({ request }) => {
     const { email, password } = validation.value;
     const normalizedEmail = email.toLowerCase().trim();
 
-    // Password length validation (minimum 8 characters, maximum 72 bytes for bcrypt)
-    if (password.length < 8) {
-      return new Response(
-        JSON.stringify({ error: 'Password must be at least 8 characters long' }),
-        {
-          status: 400,
-          headers: { 'Content-Type': 'application/json' },
-        }
-      );
-    }
-
-    if (Buffer.byteLength(password, 'utf8') > MAX_REGISTRATION_PASSWORD_BYTES) {
-      return new Response(
-        JSON.stringify({ error: 'Password must not exceed 72 bytes.' }),
-        {
-          status: 400,
-          headers: { 'Content-Type': 'application/json' },
-        }
-      );
+    const passwordError = newPasswordError(password);
+    if (passwordError) {
+      return new Response(JSON.stringify({ error: passwordError }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      });
     }
 
     // Compute password hash BEFORE acquiring a database client or opening a transaction
     // to prevent holding pool connections during expensive CPU hashing
     const passwordHash = await hashPassword(password);
+    const recoveryCode = generateRecoveryCode();
 
     const client = await pool.connect();
     let transactionStarted = false;
@@ -100,8 +89,8 @@ export const POST: APIRoute = async ({ request }) => {
       }
 
       const userRes = await client.query(
-        'INSERT INTO users (email, password_hash) VALUES ($1, $2) RETURNING id, email, created_at',
-        [normalizedEmail, passwordHash]
+        'INSERT INTO users (email, password_hash, recovery_code_hash) VALUES ($1, $2, $3) RETURNING id, email, created_at',
+        [normalizedEmail, passwordHash, hashRecoveryCode(recoveryCode)]
       );
       user = userRes.rows[0];
 
@@ -133,10 +122,11 @@ export const POST: APIRoute = async ({ request }) => {
       createdAt: user.created_at,
     };
 
-    const response = new Response(JSON.stringify({ user: userInfo }), {
+    const response = new Response(JSON.stringify({ user: userInfo, recoveryCode }), {
       status: 201,
       headers: {
         'Content-Type': 'application/json',
+        'Cache-Control': 'no-store',
       },
     });
 

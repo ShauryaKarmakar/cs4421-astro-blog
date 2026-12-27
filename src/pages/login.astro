@@ -58,6 +58,9 @@ import BaseHead from '@/components/BaseHead.astro';
         </form>
 
         <div class="login-signup">
+          <p class="auth-switch forgot-link">
+            <a href="/forgot-password">Forgot your password?</a>
+          </p>
           <p class="auth-switch">
             New to UniBudget? <a href="/register">Create an account</a>
           </p>
@@ -187,6 +190,10 @@ import BaseHead from '@/components/BaseHead.astro';
 
   .login-signup .auth-switch {
     margin: 0;
+  }
+
+  .login-signup .forgot-link {
+    margin-bottom: 10px;
   }
 
   .login-card .auth-footnote {

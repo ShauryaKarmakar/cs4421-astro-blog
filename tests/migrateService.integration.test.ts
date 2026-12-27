@@ -141,6 +141,7 @@ databaseDescribe('migration runner against disposable PostgreSQL', () => {
       '02_create_transactions.sql',
       '03_create_monthly_budgets.sql',
       '04_migrate_to_overall_monthly_budgets.sql',
+      '05_add_recovery_code.sql',
     ]);
     expect(ledger.rows.every((row) => row.checksum?.length === 64)).toBe(true);
 
@@ -217,7 +218,7 @@ databaseDescribe('migration runner against disposable PostgreSQL', () => {
     const rerunLedger = await applicationPool.query<{ count: string }>(
       'SELECT count(*)::text AS count FROM public.schema_migrations',
     );
-    expect(rerunLedger.rows[0].count).toBe('4');
+    expect(rerunLedger.rows[0].count).toBe('5');
   }, 60_000);
 
   it('refuses a changed migration checksum', async () => {
@@ -251,6 +252,7 @@ databaseDescribe('migration runner against disposable PostgreSQL', () => {
         '02_create_transactions.sql',
         '03_create_monthly_budgets.sql',
         '04_migrate_to_overall_monthly_budgets.sql',
+        '05_add_recovery_code.sql',
       ]) {
         copyFileSync(join('migrations', name), join(directory, name));
       }

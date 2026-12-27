@@ -1,0 +1,137 @@
+---
+import BaseHead from '@/components/BaseHead.astro';
+import RecoveryCodeBox from '@/components/RecoveryCodeBox.astro';
+import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
+import { pool } from '@/lib/db';
+
+const userId = Astro.locals.userId;
+if (!userId) return Astro.redirect('/login', 303);
+
+const result = await pool.query<{ has_code: boolean }>(
+  'SELECT recovery_code_hash IS NOT NULL AS has_code FROM users WHERE id = $1',
+  [userId],
+);
+const hasCode = result.rows[0]?.has_code ?? false;
+---
+
+<!doctype html>
+<html lang="en" class="workspace-page">
+  <head>
+    <BaseHead title="Account - UniBudget" description="Manage your UniBudget account." />
+  </head>
+  <body class="auth-page workspace-page account-page">
+    <WorkspaceLayout activePage="account">
+      <main class="workspace-content">
+        <header class="account-header">
+          <p class="eyebrow">YOUR ACCOUNT</p>
+          <h1>Account</h1>
+          <p>Make sure you can always get back in.</p>
+        </header>
+
+        <section class="account-panel" aria-labelledby="code-title">
+          <div id="code-start">
+            <h2 id="code-title">Recovery code</h2>
+            <p>
+              {hasCode
+                ? 'You already have a recovery code. Create a new one if you have lost it. The old one will stop working.'
+                : 'You do not have a recovery code yet. Without one, you cannot get back in if you forget your password.'}
+            </p>
+            <form id="codeForm" class="auth-form">
+              <div class="form-group">
+                <label for="password">Current password</label>
+                <input type="password" id="password" name="password" autocomplete="current-password" aria-describedby="code-error" required />
+              </div>
+              <button class="auth-submit" type="submit">
+                {hasCode ? 'Create a new code' : 'Create my recovery code'}
+              </button>
+              <p id="code-error" class="auth-error" role="alert" aria-live="polite"></p>
+            </form>
+          </div>
+          <RecoveryCodeBox heading="Your recovery code" continueHref="/dashboard" continueLabel="I have saved it" />
+        </section>
+      </main>
+    </WorkspaceLayout>
+
+    <script>
+      import { showRecoveryCode } from '../lib/recoveryCodeBox';
+
+      const form = document.getElementById('codeForm') as HTMLFormElement;
+      const start = document.getElementById('code-start') as HTMLDivElement;
+      const errorText = document.getElementById('code-error') as HTMLParagraphElement;
+      const submit = form.querySelector('button') as HTMLButtonElement;
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        errorText.textContent = '';
+        submit.disabled = true;
+        try {
+          const response = await fetch('/api/auth/recovery-code', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: new FormData(form).get('password') }),
+          });
+          if (response.status === 401) {
+            window.location.assign('/login');
+            return;
+          }
+          const result = (await response.json()) as { recoveryCode?: string; error?: string };
+          if (response.ok && result.recoveryCode) {
+            form.reset();
+            start.hidden = true;
+            showRecoveryCode(result.recoveryCode);
+          } else {
+            errorText.textContent = result.error ?? 'A code could not be created.';
+          }
+        } catch {
+          errorText.textContent = 'Unable to reach the server. Please try again.';
+        } finally {
+          submit.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>
+
+<style>
+  .account-header {
+    margin-bottom: 25px;
+  }
+
+  .eyebrow {
+    margin: 0 0 9px;
+    color: var(--color-accent-hover);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+  }
+
+  .account-header h1 {
+    margin: 0 0 8px;
+  }
+
+  .account-header p:last-child,
+  .account-panel p {
+    color: var(--color-text-secondary);
+  }
+
+  .account-panel {
+    box-sizing: border-box;
+    max-width: 520px;
+    padding: 24px;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-lg);
+    background: var(--glass-surface);
+  }
+
+  .account-panel h2 {
+    margin: 0 0 8px;
+    color: var(--color-text-primary);
+    font-size: 1.1rem;
+  }
+
+  #code-start > p {
+    margin: 0 0 20px;
+    font-size: 0.85rem;
+    line-height: 1.55;
+  }
+</style>

@@ -51,7 +51,7 @@ describe('migration checksums', () => {
     );
   });
 
-  it('loads the four migrations in order with checksums', async () => {
+  it('loads the migrations in order with checksums', async () => {
     const entries = await loadMigrations();
 
     expect(entries.map((entry) => entry.name)).toEqual([
@@ -59,6 +59,7 @@ describe('migration checksums', () => {
       '02_create_transactions.sql',
       '03_create_monthly_budgets.sql',
       '04_migrate_to_overall_monthly_budgets.sql',
+      '05_add_recovery_code.sql',
     ]);
     expect(entries.every((entry) => /^[0-9a-f]{64}$/.test(entry.checksum))).toBe(
       true,

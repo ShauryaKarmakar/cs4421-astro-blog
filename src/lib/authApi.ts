@@ -49,3 +49,12 @@ export function parseCredentials(input: unknown): CredentialsValidation {
     value: { email: body.email, password: body.password },
   };
 }
+
+/** Describes why a new password is not acceptable, or returns null when it is. */
+export function newPasswordError(password: string): string | null {
+  if (password.length < 8) return 'Password must be at least 8 characters long';
+  if (Buffer.byteLength(password, 'utf8') > MAX_REGISTRATION_PASSWORD_BYTES) {
+    return 'Password must not exceed 72 bytes.';
+  }
+  return null;
+}

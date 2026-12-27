@@ -247,6 +247,7 @@ describe('authentication route valid requests', () => {
     expect(response.status).toBe(201);
     expect(await responseBody(response)).toMatchObject({
       user: { id: user.id, email: validEmail },
+      recoveryCode: expect.stringMatching(/^(\w{4}-){4}\w{4}$/),
     });
     expect(hashPassword).toHaveBeenCalledWith(validPassword);
     expect(committed).toEqual({ users: 1, profiles: 1, sessions: 1 });
@@ -269,7 +270,7 @@ describe('authentication route valid requests', () => {
       'utf8',
     );
     expect(registrationPage).toMatch(
-      /if \(response\.ok\) \{\s*window\.location\.href = '\/dashboard';/,
+      /showRecoveryCode\(result\.recoveryCode\)/,
     );
   });
 
