@@ -247,6 +247,11 @@ body.auth-page {
 	padding: 0;
 }
 
+/* Component display rules must never reveal elements hidden by attribute. */
+[hidden] {
+	display: none !important;
+}
+
 .brand {
 	display: flex;
 	width: fit-content;

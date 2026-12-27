@@ -388,8 +388,8 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
 
           addCell(
             row,
-            transaction.description || 'No description',
-            `description-cell${transaction.description ? '' : ' no-description'}`,
+            transaction.description || transaction.storeName || 'No description',
+            `description-cell${transaction.description || transaction.storeName ? '' : ' no-description'}`,
           );
 
           addCell(row, transaction.category, 'category-cell');
@@ -719,8 +719,10 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
         cancelEditButton.addEventListener('click', resetForm);
 
         transactionRows.addEventListener('click', (event) => {
-          const target = event.target;
-          if (!(target instanceof HTMLButtonElement)) return;
+          // Clicks usually land on the icon or label inside the button, not on the button itself.
+          if (!(event.target instanceof Element)) return;
+          const target = event.target.closest<HTMLButtonElement>('button[data-action]');
+          if (!target) return;
           const row = target.closest<HTMLTableRowElement>('tr[data-transaction-id]');
           const transaction = transactions.find((item) => item.id === row?.dataset.transactionId);
           if (!transaction) return;
@@ -1361,34 +1363,34 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
 
   table {
     width: 100%;
-    min-width: 890px;
+    min-width: 760px;
     table-layout: fixed;
     border-collapse: collapse;
     text-align: left;
   }
 
   .date-column {
-    width: 110px;
+    width: 14%;
   }
 
   .description-column {
-    width: 225px;
+    width: 22%;
   }
 
   .category-column {
-    width: 155px;
+    width: 16%;
   }
 
   .type-column {
-    width: 110px;
+    width: 12%;
   }
 
   .amount-column {
-    width: 145px;
+    width: 14%;
   }
 
   .actions-column {
-    width: 175px;
+    width: 188px;
   }
 
   .table-wrap :global(th) {

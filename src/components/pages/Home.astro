@@ -8,6 +8,9 @@ const posts = (await getCollection('blog'))
 	.sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf())
 	.slice(0, 3);
 const featured = posts[0];
+// The static blog build has no accounts, so it keeps the reading links only.
+const hasAccounts = !Astro.isPrerendered;
+const hasSession = hasAccounts && Astro.cookies.has('session');
 ---
 
 <PageLayout title={`${SITE_TITLE} — ${SITE_TAGLINE}`} description={SITE_DESCRIPTION}>
@@ -20,12 +23,27 @@ const featured = posts[0];
 			much of that budget is left. No spreadsheets that go stale in week three.
 		</p>
 		<div class="actions">
-			<a class="button primary" href="/blog/">Read the writing</a>
 			{
-				featured && (
-					<a class="button secondary" href={`/blog/${featured.id}/`}>
-						Start with “{featured.data.title}”
-					</a>
+				hasAccounts ? (
+					<>
+						<a class="button primary" href={hasSession ? '/dashboard' : '/register'}>
+							{hasSession ? 'Go to your dashboard' : 'Create a free account'}
+						</a>
+						<a class="button secondary" href="/blog/">
+							Read the blog
+						</a>
+					</>
+				) : (
+					<>
+						<a class="button primary" href="/blog/">
+							Read the writing
+						</a>
+						{featured && (
+							<a class="button secondary" href={`/blog/${featured.id}/`}>
+								Start with “{featured.data.title}”
+							</a>
+						)}
+					</>
 				)
 			}
 		</div>
@@ -91,11 +109,9 @@ const featured = posts[0];
 	<section aria-labelledby="project-heading">
 		<h2 id="project-heading">About this site</h2>
 		<p>
-			UniBudget is a software engineering project for CS4421 (DevOps). The budgeting application
-			is a server-rendered app with accounts and a database. The pages you are reading now are a
-			separate static site: pre-built HTML, deployed to object storage and served through a CDN.
-			That separation is intentional — the public writing has no login, no cookies and no access
-			to anyone's financial data.
+			UniBudget is a student software engineering project for CS4421 (DevOps). You can read
+			everything here without an account. If you create one, other users
+			cannot see your transactions or budgets.
 		</p>
 		<p>
 			Articles here are general information about managing money as a student. They are not

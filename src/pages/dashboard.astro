@@ -29,8 +29,8 @@ if (!userId) {
         <header class="topbar">
           <div class="welcome">
             <p class="eyebrow">{today}</p>
-            <h1>Welcome to your overview</h1>
-            <p class="topbar-subtitle">A place to check your finances.</p>
+            <h1>Your money at a glance</h1>
+            <p class="topbar-subtitle">What came in, what went out, and what is left this month.</p>
           </div>
         </header>
 
@@ -88,9 +88,9 @@ if (!userId) {
             <div>
               <p class="section-kicker">MONTHLY PLAN</p>
               <h2 id="budget-title">Monthly budget</h2>
-              <p>Your available amount, eligible expenses and rollover for this month.</p>
+              <p>What you planned to spend this month, and what is left.</p>
             </div>
-            <a class="budget-view-link" href="/budgets">View budget details</a>
+            <a id="budget-view-link" class="budget-view-link" href="/budgets">View budget details</a>
           </div>
           <p id="budget-load-status" class="budget-load-status" role="status" aria-live="polite">Loading your monthly budget…</p>
           <button id="budget-retry" class="budget-retry" type="button" hidden>Try again</button>
@@ -103,25 +103,25 @@ if (!userId) {
               <span id="budget-status" class="budget-status">Loading</span>
             </div>
             <div id="budget-balance" class="budget-balance">
-              <p class="budget-balance-label">Remaining this month</p>
+              <p id="budget-balance-label" class="budget-balance-label">Remaining this month</p>
               <p id="budget-remaining" class="budget-balance-value">—</p>
               <p id="budget-balance-note" class="budget-balance-note"></p>
             </div>
             <dl class="budget-metrics">
               <div class="budget-metric">
-                <dt class="budget-metric-label">Base budget</dt>
+                <dt class="budget-metric-label">Monthly budget</dt>
                 <dd id="budget-base" class="budget-metric-value">—</dd>
               </div>
               <div class="budget-metric">
-                <dt class="budget-metric-label">Opening rollover</dt>
+                <dt class="budget-metric-label">Carried over</dt>
                 <dd id="budget-rollover" class="budget-metric-value">—</dd>
               </div>
               <div class="budget-metric">
-                <dt class="budget-metric-label">Available budget</dt>
+                <dt class="budget-metric-label">Available to spend</dt>
                 <dd id="budget-available" class="budget-metric-value">—</dd>
               </div>
               <div class="budget-metric">
-                <dt class="budget-metric-label">Eligible spending</dt>
+                <dt class="budget-metric-label">Spent so far</dt>
                 <dd id="budget-spending" class="budget-metric-value">—</dd>
               </div>
             </dl>
@@ -135,7 +135,7 @@ if (!userId) {
             </div>
           </div>
           <p class="rollover-explanation">
-            <strong>Rollover is automatic.</strong>
+            <strong>Rollover is automatic.</strong>{' '}
             Unused budget adds to next month; overspending reduces it.
           </p>
         </section>
@@ -168,7 +168,6 @@ if (!userId) {
                   <span id="month-expenses-bar" class="cashflow-bar expense-bar"></span>
                 </div>
               </div>
-              <p class="cashflow-note">Bar lengths compare your total income and expenses; small non-zero amounts remain visible.</p>
             </div>
             <div id="cashflow-empty" class="cashflow-empty" hidden>
               <span class="empty-icon" aria-hidden="true">
@@ -217,6 +216,7 @@ if (!userId) {
         isValidTimeZone,
       } from '../lib/financialCalculations';
       import { formatCurrencyCents } from '../lib/currencyFormatting';
+      import { isBudgetNotSet } from '../lib/budgetDisplay';
 
       interface Transaction {
         id: string;
@@ -252,6 +252,10 @@ if (!userId) {
       const monthExpensesBar = document.querySelector<HTMLSpanElement>('#month-expenses-bar');
       const cashflowContent = document.querySelector<HTMLDivElement>('#cashflow-content');
       const cashflowEmpty = document.querySelector<HTMLDivElement>('#cashflow-empty');
+      const budgetMetrics = document.querySelector<HTMLElement>('#dashboard-budget .budget-metrics');
+      const budgetProgressSection = document.querySelector<HTMLElement>('#dashboard-budget .budget-progress-section');
+      const budgetViewLink = document.querySelector<HTMLAnchorElement>('#budget-view-link');
+      const budgetBalanceLabel = document.querySelector<HTMLElement>('#budget-balance-label');
       const recentStatus = document.querySelector<HTMLParagraphElement>('#recent-status');
       const recentEmpty = document.querySelector<HTMLDivElement>('#recent-empty');
       const recentList = document.querySelector<HTMLUListElement>('#recent-list');
@@ -339,7 +343,7 @@ if (!userId) {
 
       function formatBudgetAmount(amount: string): string {
         const cents = amountInCents(amount.startsWith('-') ? amount.slice(1) : amount);
-        return `${amount.startsWith('-') ? '-' : ''}${formatCurrency(cents)}`;
+        return `${amount.startsWith('-') ? '−' : ''}${formatCurrency(cents)}`;
       }
 
       function isBudgetResponse(value: unknown): value is BudgetResponse {
@@ -441,18 +445,17 @@ if (!userId) {
           const item = document.createElement('li');
           item.className = 'recent-row';
           const upcoming = transaction.transactionDate > today;
-          const type = document.createElement('span');
-          type.className = `recent-type ${transaction.type}${upcoming ? ' upcoming' : ''}`;
-          type.textContent = upcoming
-            ? `Upcoming ${transaction.type}`
-            : transaction.type === 'income'
-              ? 'Income'
-              : 'Expense';
+          const details = document.createElement('div');
+          details.className = 'recent-details';
+          const name = document.createElement('span');
+          name.className = 'recent-name';
+          name.textContent = transaction.description || transaction.storeName || transaction.category;
 
           const date = document.createElement('time');
           date.className = 'recent-date';
           date.dateTime = transaction.transactionDate;
-          date.textContent = formatDate(transaction.transactionDate);
+          date.textContent = `${upcoming ? 'Upcoming · ' : ''}${transaction.category} · ${formatDate(transaction.transactionDate)}`;
+          details.append(name, date);
 
           const amount = document.createElement('span');
           amount.className = `recent-amount ${transaction.type}`;
@@ -465,7 +468,7 @@ if (!userId) {
               amountInCents(transaction.amount),
             )}`,
           );
-          item.append(type, date, amount);
+          item.append(details, amount);
           recentList.append(item);
         }
       }
@@ -507,17 +510,26 @@ if (!userId) {
           'negative-available': 'Overspent before this month',
           unconfigured: 'No budget set',
         };
-        budgetStatus.textContent = statusCopy[budget.status];
-        budgetStatus.className = `budget-status ${budget.status}`;
-        budgetStatus.setAttribute('aria-label', `Budget status: ${statusCopy[budget.status]}`);
+        // Spending without any budget is not overspending: show what was spent instead.
+        const notSet = isBudgetNotSet(budget);
+        const status = notSet ? 'unconfigured' : budget.status;
+        budgetStatus.textContent = statusCopy[status];
+        budgetStatus.className = `budget-status ${status}`;
+        budgetStatus.setAttribute('aria-label', `Budget status: ${statusCopy[status]}`);
+        if (budgetMetrics) budgetMetrics.hidden = notSet;
+        if (budgetProgressSection) budgetProgressSection.hidden = notSet;
+        if (budgetViewLink) budgetViewLink.textContent = notSet ? 'Set a budget' : 'View budget details';
+        if (budgetBalanceLabel) budgetBalanceLabel.textContent = notSet ? 'Spent this month' : 'Remaining this month';
 
-        budgetRemaining.textContent = formatBudgetAmount(budget.remainingBudget);
-        budgetBalance.classList.toggle('is-negative', budget.remainingBudget.startsWith('-'));
-        budgetBalanceNote.textContent = budget.remainingBudget.startsWith('-')
+        budgetRemaining.textContent = formatBudgetAmount(notSet ? budget.eligibleExpenses : budget.remainingBudget);
+        budgetBalance.classList.toggle('is-negative', !notSet && budget.remainingBudget.startsWith('-'));
+        budgetBalanceNote.textContent = notSet
+          ? 'Set a monthly budget to see how much you have left.'
+          : budget.remainingBudget.startsWith('-')
           ? 'You have spent more than the available budget.'
           : budget.status === 'unconfigured'
-            ? 'No base budget is set for this month.'
-            : 'Available to spend after eligible expenses.';
+            ? 'No budget is set for this month.'
+            : 'Left to spend this month.';
         budgetBase.textContent = formatBudgetAmount(budget.baseBudget);
         budgetRollover.textContent = formatBudgetAmount(budget.openingRollover);
         budgetAvailable.textContent = formatBudgetAmount(budget.availableBudget);
@@ -530,9 +542,9 @@ if (!userId) {
           budgetProgressNote.textContent = budget.status === 'negative-available'
             ? 'Prior overspending has reduced the available budget below zero.'
             : budget.status === 'over'
-              ? 'Spending exceeded the available amount, even though it is zero.'
+              ? 'You have spent more than the available budget.'
               : budget.status === 'unconfigured'
-                ? 'No positive base amount or rollover is available for this month.'
+                ? 'No budget is set for this month.'
                 : 'A spending percentage is unavailable when the available budget is zero.';
         } else {
           const percentage = Number(budget.spendingPercentage);
@@ -1444,7 +1456,7 @@ if (!userId) {
   .recent-list :global(.recent-row) {
     display: grid;
     min-width: 0;
-    grid-template-columns: minmax(76px, auto) minmax(90px, 1fr) max-content;
+    grid-template-columns: minmax(0, 1fr) max-content;
     align-items: center;
     column-gap: clamp(18px, 2.4vw, 30px);
     padding: 14px 6px;
@@ -1455,41 +1467,26 @@ if (!userId) {
     border-bottom: 0;
   }
 
-  .recent-list :global(.recent-type) {
-    justify-self: start;
-    padding: 5px 8px;
-    border: 1px solid rgba(148, 163, 184, 0.14);
-    border-radius: 999px;
-    background: rgba(148, 163, 184, 0.045);
-    color: #a9b5c4;
-    font-size: 0.72rem;
+  .recent-list :global(.recent-details) {
+    display: grid;
+    min-width: 0;
+    gap: 4px;
+  }
+
+  .recent-list :global(.recent-name) {
+    overflow: hidden;
+    color: var(--color-text-primary);
+    font-size: 0.82rem;
     font-weight: 600;
-    line-height: 1.2;
-  }
-
-  .recent-list :global(.recent-type.income) {
-    border-color: rgba(52, 211, 153, 0.17);
-    background: rgba(52, 211, 153, 0.07);
-    color: var(--color-success);
-  }
-
-  .recent-list :global(.recent-type.expense) {
-    border-color: rgba(251, 140, 154, 0.14);
-    background: rgba(251, 140, 154, 0.055);
-    color: var(--color-danger);
-  }
-
-  .recent-list :global(.recent-type.upcoming) {
-    border-color: rgba(125, 167, 255, 0.2);
-    background: rgba(125, 167, 255, 0.07);
-    color: var(--color-accent);
-    font-size: 0.68rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .recent-list :global(.recent-date) {
-    justify-self: center;
+    overflow: hidden;
     color: #8d9aae;
-    font-size: 0.75rem;
+    font-size: 0.72rem;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
@@ -1680,7 +1677,6 @@ if (!userId) {
     }
 
     .recent-list :global(.recent-row) {
-      grid-template-columns: minmax(70px, auto) minmax(75px, 1fr) max-content;
       column-gap: 12px;
       padding-right: 4px;
       padding-left: 4px;
@@ -1692,10 +1688,6 @@ if (!userId) {
 
     .recent-list :global(.recent-date) {
       font-size: 0.68rem;
-    }
-
-    .recent-list :global(.recent-type) {
-      font-size: 0.67rem;
     }
 
     .dashboard-footer {

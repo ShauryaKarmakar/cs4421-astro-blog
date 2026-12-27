@@ -5,7 +5,7 @@ import { SITE_TITLE } from '../../consts';
 
 <PageLayout
 	title={`About ${SITE_TITLE}`}
-	description="What UniBudget is, who it is for, and how this static blog is built and deployed."
+	description="What UniBudget is, who it is for, and how it is built."
 >
 	<h1>About {SITE_TITLE}</h1>
 	<p class="lead">
@@ -50,22 +50,13 @@ import { SITE_TITLE } from '../../consts';
 	<section>
 		<h2>How this site is built</h2>
 		<p>
-			This blog is a static Astro site. The pages are generated ahead of time as plain HTML and
-			CSS, stored in an S3 bucket that is not publicly readable, and served through CloudFront
-			over HTTPS. There is no application server behind these pages, which is why they load
-			quickly and cannot leak data from the budgeting app.
+			UniBudget is a student project for CS4421 (DevOps). It is built with Astro and keeps its
+			data in a PostgreSQL database. The public pages, the blog and the budgeting tool all come
+			from the same codebase.
 		</p>
 		<p>
-			The budgeting application itself is a separate, server-rendered Astro deployment with its
-			own database and login. The two deployments share component and content source code in one
-			repository but publish completely different artifacts: the blog never includes API routes,
-			sessions or dashboard pages.
-		</p>
-		<p>
-			UniBudget is a CS4421 (DevOps) project. The static deployment is reproducible from the
-			repository, and the deployment workflow builds the static configuration only, verifies the
-			expected HTML files, uploads without deleting unrelated objects, and waits for the
-			CloudFront invalidation before checking the live pages.
+			Every change is tested automatically. Passwords are stored only as secure hashes, never as
+			readable text, and other users cannot see your transactions or budgets.
 		</p>
 	</section>
 </PageLayout>

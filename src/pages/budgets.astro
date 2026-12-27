@@ -44,6 +44,11 @@ const monthEnd = (value: string) => {
   return `${value}-${String(lastDay).padStart(2, '0')}`;
 };
 const reportThroughDate = month < todayMonth ? monthEnd(month) : today;
+const displayReportDate = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'long',
+  timeZone: 'UTC',
+}).format(new Date(`${reportThroughDate}T00:00:00Z`));
 const displayMonth = new Intl.DateTimeFormat('en', {
   month: 'long',
   timeZone: 'UTC',
@@ -63,7 +68,7 @@ const displayMonth = new Intl.DateTimeFormat('en', {
           <div class="budget-page-intro">
             <p class="eyebrow">YOUR MONTHLY PLAN</p>
             <h1 id="page-title">Budgets</h1>
-            <p class="page-description">A clear view of your spending plan, actual expenses and rollover.</p>
+            <p class="page-description">Decide what to spend this month, then see what is left.</p>
           </div>
 
           <nav class="month-navigation" aria-label="Budget month">
@@ -94,7 +99,7 @@ const displayMonth = new Intl.DateTimeFormat('en', {
             <div>
               <p class="section-kicker">MONTHLY OVERVIEW</p>
               <h2 id="budget-summary-heading">{displayMonth}</h2>
-              <p class="panel-description">Eligible expenses across all categories through {reportThroughDate}.</p>
+              <p class="panel-description">All your spending up to {displayReportDate}.</p>
             </div>
             {month < todayMonth && <span class="history-label">Historical · read only</span>}
           </div>
@@ -103,8 +108,8 @@ const displayMonth = new Intl.DateTimeFormat('en', {
           <div id="budget-list" class="budget-list" aria-live="polite"></div>
 
           <p class="rollover-explanation">
-            <strong>Rollover is automatic.</strong>
-            Unused budget adds to next month; overspending reduces it. Months without a base budget carry the balance forward, less eligible expenses.
+            <strong>Rollover is automatic.</strong>{' '}
+            Unused budget adds to next month; overspending reduces it. If you skip a month’s budget, the balance still carries forward, less what you spend.
           </p>
         </section>
 
@@ -114,7 +119,7 @@ const displayMonth = new Intl.DateTimeFormat('en', {
               <div>
                 <p class="section-kicker">MONTHLY ALLOCATION</p>
                 <h2 id="form-title">Set this month’s budget</h2>
-                <p id="form-description" class="panel-description">Set one base amount for all eligible expenses this month.</p>
+                <p id="form-description" class="panel-description">Choose one amount to cover all your spending this month.</p>
               </div>
               <button id="edit-budget-toggle" class="button-secondary edit-toggle" type="button" hidden aria-expanded="false" aria-controls="budget-form">
                 Edit budget
@@ -124,7 +129,7 @@ const displayMonth = new Intl.DateTimeFormat('en', {
             <form id="budget-form" class="budget-form" hidden>
               <div class="budget-fields">
                 <div class="field-group">
-                  <label for="budget-amount">Base monthly budget <span>{APP_CURRENCY}</span></label>
+                  <label for="budget-amount">Monthly budget <span>{APP_CURRENCY}</span></label>
                   <div class="amount-input">
                     <span aria-hidden="true">€</span>
                     <input
@@ -159,6 +164,7 @@ const displayMonth = new Intl.DateTimeFormat('en', {
 
 <script>
   import { formatCurrencyAmount } from '../lib/currencyFormatting';
+  import { isBudgetNotSet } from '../lib/budgetDisplay';
 
   interface Budget {
     id: string | null;
@@ -228,8 +234,11 @@ const displayMonth = new Intl.DateTimeFormat('en', {
   }
 
   function createBudgetCard(budget: Budget): HTMLElement {
+    // Spending without any budget is not overspending: show what was spent instead.
+    const notSet = isBudgetNotSet(budget);
+    const displayStatus = notSet ? 'unconfigured' : budget.status;
     const card = document.createElement('article');
-    card.className = `budget-summary-card status-${budget.status}`;
+    card.className = `budget-summary-card status-${displayStatus}`;
     card.setAttribute('aria-labelledby', 'budget-summary-title');
 
     const header = document.createElement('div');
@@ -239,30 +248,33 @@ const displayMonth = new Intl.DateTimeFormat('en', {
     addTextElement(title, 'h3', 'budget-card-title', 'Overall spending');
     title.querySelector('h3')?.setAttribute('id', 'budget-summary-title');
     header.append(title);
-    const status = addTextElement(header, 'span', `budget-status ${budget.status}`, statusCopy[budget.status]);
-    status.setAttribute('aria-label', `Budget status: ${statusCopy[budget.status]}`);
+    const status = addTextElement(header, 'span', `budget-status ${displayStatus}`, statusCopy[displayStatus]);
+    status.setAttribute('aria-label', `Budget status: ${statusCopy[displayStatus]}`);
     card.append(header);
 
     const balance = document.createElement('div');
-    balance.className = `budget-balance${budget.remainingBudget.startsWith('-') ? ' is-negative' : ''}`;
-    addTextElement(balance, 'p', 'budget-balance-label', 'Remaining this month');
-    const remaining = addTextElement(balance, 'p', 'budget-balance-value', formatMoney(budget.remainingBudget));
-    remaining.setAttribute('aria-label', `Remaining budget ${formatMoney(budget.remainingBudget)}`);
-    const balanceNote = budget.remainingBudget.startsWith('-')
+    balance.className = `budget-balance${!notSet && budget.remainingBudget.startsWith('-') ? ' is-negative' : ''}`;
+    addTextElement(balance, 'p', 'budget-balance-label', notSet ? 'Spent this month' : 'Remaining this month');
+    const remaining = addTextElement(balance, 'p', 'budget-balance-value', formatMoney(notSet ? budget.eligibleExpenses : budget.remainingBudget));
+    if (!notSet) remaining.setAttribute('aria-label', `Remaining budget ${formatMoney(budget.remainingBudget)}`);
+    const balanceNote = notSet
+      ? 'No budget is set for this month.'
+      : budget.remainingBudget.startsWith('-')
       ? 'You have spent more than the available budget.'
       : budget.status === 'unconfigured'
-        ? 'No base budget is set for this month.'
-        : 'Available to spend after eligible expenses.';
+        ? 'No budget is set for this month.'
+        : 'Left to spend this month.';
     addTextElement(balance, 'p', 'budget-balance-note', balanceNote);
     card.append(balance);
+    if (notSet) return card;
 
     const figures = document.createElement('dl');
     figures.className = 'budget-metrics';
     const values: Array<[string, string]> = [
-      ['Base budget', formatMoney(budget.baseBudget)],
-      ['Opening rollover', formatMoney(budget.openingRollover)],
-      ['Available budget', formatMoney(budget.availableBudget)],
-      ['Eligible spending', formatMoney(budget.eligibleExpenses)],
+      ['Monthly budget', formatMoney(budget.baseBudget)],
+      ['Carried over', formatMoney(budget.openingRollover)],
+      ['Available to spend', formatMoney(budget.availableBudget)],
+      ['Spent so far', formatMoney(budget.eligibleExpenses)],
     ];
     for (const [label, value] of values) {
       const item = document.createElement('div');
@@ -302,9 +314,9 @@ const displayMonth = new Intl.DateTimeFormat('en', {
       const note = budget.status === 'negative-available'
         ? 'Prior overspending has reduced the available budget below zero.'
         : budget.status === 'over'
-          ? 'Spending exceeded the available amount, even though it is zero.'
+          ? 'You have spent more than the available budget.'
           : budget.status === 'unconfigured'
-            ? 'No positive base amount or rollover is available for this month.'
+            ? 'No budget is set for this month.'
             : 'A spending percentage is unavailable when the available budget is zero.';
       addTextElement(progressSection, 'p', 'budget-progress-note', note);
     }
@@ -340,7 +352,7 @@ const displayMonth = new Intl.DateTimeFormat('en', {
           const formDescription = document.querySelector<HTMLElement>('#form-description');
           if (formTitle) formTitle.textContent = 'Edit this month’s budget';
           if (formDescription) {
-            formDescription.textContent = 'Saving replaces the base amount. Existing spending and rollover are preserved.';
+            formDescription.textContent = 'This replaces the current amount. Your spending and carried-over balance stay the same.';
           }
         } else {
           budgetForm.hidden = false;
@@ -635,7 +647,6 @@ const displayMonth = new Intl.DateTimeFormat('en', {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 14px;
-    max-width: 820px;
   }
 
   .budget-card {
