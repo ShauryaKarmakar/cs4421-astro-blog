@@ -1,6 +1,12 @@
 ---
 import { SITE_TITLE } from '../consts';
 import HeaderLink from './HeaderLink.astro';
+
+// The static blog build has no accounts, so the account link only appears on
+// server-rendered pages. A session cookie is only a hint for the label: the
+// dashboard still validates the session and sends expired ones to /login.
+const showAccountLink = !Astro.isPrerendered;
+const hasSession = showAccountLink && Astro.cookies.has('session');
 ---
 
 <header>
@@ -12,6 +18,13 @@ import HeaderLink from './HeaderLink.astro';
 		<div class="internal-links">
 			<HeaderLink href="/blog/">Writing</HeaderLink>
 			<HeaderLink href="/about/">About</HeaderLink>
+			{
+				showAccountLink && (
+					<a class="account-link" href={hasSession ? '/dashboard' : '/login'}>
+						{hasSession ? 'Dashboard' : 'Log in'}
+					</a>
+				)
+			}
 		</div>
 	</nav>
 </header>
@@ -40,11 +53,16 @@ import HeaderLink from './HeaderLink.astro';
 		display: inline-flex;
 		align-items: center;
 		gap: 0.6em;
+		/* global.css centres the login card's .brand with margins; undo that here. */
+		margin: 0;
 		color: rgb(var(--black));
 		font-size: 1.05em;
 		font-weight: 700;
 		letter-spacing: -0.02em;
 		text-decoration: none;
+	}
+	nav .brand:hover {
+		color: rgb(var(--black));
 	}
 	.brand-mark {
 		display: grid;
@@ -78,5 +96,35 @@ import HeaderLink from './HeaderLink.astro';
 		color: var(--accent);
 		font-weight: 600;
 		text-decoration: none;
+	}
+	.internal-links .account-link {
+		margin-left: 0.5rem;
+		background: var(--accent);
+		color: #fff;
+		font-weight: 600;
+		white-space: nowrap;
+	}
+	.internal-links .account-link:hover {
+		background: var(--accent-dark);
+		color: #fff;
+	}
+	@media (max-width: 480px) {
+		header {
+			padding: 0 0.75em;
+		}
+		nav {
+			gap: 0.25rem;
+		}
+		.internal-links {
+			gap: 0;
+		}
+		.internal-links :global(a) {
+			padding: 0.4em 0.5em;
+			font-size: 0.8em;
+		}
+		.internal-links .account-link {
+			margin-left: 0.25rem;
+			padding: 0.4em 0.8em;
+		}
 	}
 </style>
