@@ -25,7 +25,7 @@ const hasCode = result.rows[0]?.has_code ?? false;
         <header class="account-header">
           <p class="eyebrow">YOUR ACCOUNT</p>
           <h1>Account</h1>
-          <p>Make sure you can always get back in.</p>
+          <p>Keep your account secure, and make sure you can always get back in.</p>
         </header>
 
         <section class="account-panel" aria-labelledby="code-title">
@@ -48,6 +48,24 @@ const hasCode = result.rows[0]?.has_code ?? false;
             </form>
           </div>
           <RecoveryCodeBox heading="Your recovery code" continueHref="/dashboard" continueLabel="I have saved it" />
+        </section>
+
+        <section class="account-panel" aria-labelledby="password-title">
+          <h2 id="password-title">Change password</h2>
+          <p class="panel-intro">You stay logged in here. Any other device is signed out.</p>
+          <form id="passwordForm" class="auth-form">
+            <div class="form-group">
+              <label for="currentPassword">Current password</label>
+              <input type="password" id="currentPassword" name="currentPassword" autocomplete="current-password" aria-describedby="password-error" required />
+            </div>
+            <div class="form-group">
+              <label for="newPassword">New password</label>
+              <input type="password" id="newPassword" name="newPassword" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" aria-describedby="password-error" required />
+            </div>
+            <button class="auth-submit" type="submit">Change password</button>
+            <p id="password-error" class="auth-error" role="alert" aria-live="polite"></p>
+            <p id="password-success" class="password-success" role="status"></p>
+          </form>
         </section>
       </main>
     </WorkspaceLayout>
@@ -86,6 +104,44 @@ const hasCode = result.rows[0]?.has_code ?? false;
           errorText.textContent = 'Unable to reach the server. Please try again.';
         } finally {
           submit.disabled = false;
+        }
+      });
+
+      const passwordForm = document.getElementById('passwordForm') as HTMLFormElement;
+      const passwordError = document.getElementById('password-error') as HTMLParagraphElement;
+      const passwordSuccess = document.getElementById('password-success') as HTMLParagraphElement;
+      const passwordSubmit = passwordForm.querySelector('button') as HTMLButtonElement;
+
+      passwordForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        passwordError.textContent = '';
+        passwordSuccess.textContent = '';
+        passwordSubmit.disabled = true;
+        const data = new FormData(passwordForm);
+        try {
+          const response = await fetch('/api/auth/password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              currentPassword: data.get('currentPassword'),
+              newPassword: data.get('newPassword'),
+            }),
+          });
+          if (response.status === 401) {
+            window.location.assign('/login');
+            return;
+          }
+          const result = (await response.json()) as { error?: string };
+          if (response.ok) {
+            passwordForm.reset();
+            passwordSuccess.textContent = 'Password changed.';
+          } else {
+            passwordError.textContent = result.error ?? 'Your password could not be changed.';
+          }
+        } catch {
+          passwordError.textContent = 'Unable to reach the server. Please try again.';
+        } finally {
+          passwordSubmit.disabled = false;
         }
       });
     </script>
@@ -129,6 +185,17 @@ const hasCode = result.rows[0]?.has_code ?? false;
     font-size: 1.1rem;
   }
 
+  .account-panel + .account-panel {
+    margin-top: 16px;
+  }
+
+  .account-panel .password-success {
+    margin: 0;
+    color: var(--color-success);
+    font-size: 0.85rem;
+  }
+
+  .panel-intro,
   #code-start > p {
     margin: 0 0 20px;
     font-size: 0.85rem;

@@ -45,6 +45,16 @@ export function categoryOptions(
   return [...options, ...own.sort((a, b) => a.localeCompare(b))];
 }
 
+/** Every category in use, once each whatever its spelling, in alphabetical order. */
+export function usedCategories(transactions: readonly CategorizedTransaction[]): string[] {
+  const names: string[] = [];
+  for (const { type, category } of transactions) {
+    const name = canonicalCategory(category, [...PRESET_CATEGORIES[type], ...names]);
+    if (!names.includes(name)) names.push(name);
+  }
+  return names.sort((a, b) => a.localeCompare(b));
+}
+
 export interface CategorySpending {
   category: string;
   cents: bigint;

@@ -4,7 +4,8 @@ import { hashPassword, verifyPassword } from '../src/lib/auth';
 import { pool } from '../src/lib/db';
 import { authLimiter } from '../src/lib/rateLimiter';
 import { hashRecoveryCode } from '../src/lib/recoveryCode';
-import { validateSession } from '../src/lib/session';
+import { hashSessionToken, validateSession } from '../src/lib/session';
+import { POST as changePassword } from '../src/pages/api/auth/password';
 import { POST as createCode } from '../src/pages/api/auth/recovery-code';
 import { POST as resetPassword } from '../src/pages/api/auth/reset-password';
 
@@ -112,5 +113,35 @@ describe('create recovery code', () => {
     const response = await call(createCode, { password: 'right' }, 'session=abc');
     const { recoveryCode } = (await response.json()) as { recoveryCode: string };
     expect(vi.mocked(pool.query).mock.calls[1][1]).toEqual([hashRecoveryCode(recoveryCode), 'user-1']);
+  });
+});
+
+describe('change password', () => {
+  const change = { currentPassword: 'old-password', newPassword: 'new-password' };
+
+  it('requires a session and an acceptable new password', async () => {
+    expect((await call(changePassword, change)).status).toBe(401);
+    vi.mocked(validateSession).mockResolvedValue('user-1');
+    const weak = await call(changePassword, { ...change, newPassword: 'short' }, 'session=abc');
+    expect(weak.status).toBe(400);
+    expect(pool.query).not.toHaveBeenCalled();
+  });
+
+  it('refuses a wrong current password', async () => {
+    vi.mocked(validateSession).mockResolvedValue('user-1');
+    vi.mocked(pool.query).mockResolvedValue({ rows: [{ password_hash: 'hash' }] } as never);
+    vi.mocked(verifyPassword).mockResolvedValue(false);
+    expect((await call(changePassword, change, 'session=abc')).status).toBe(400);
+    expect(hashPassword).not.toHaveBeenCalled();
+  });
+
+  it('changes the password and removes only the other sessions', async () => {
+    vi.mocked(validateSession).mockResolvedValue('user-1');
+    vi.mocked(pool.query).mockResolvedValue({ rows: [{ password_hash: 'hash' }] } as never);
+    vi.mocked(verifyPassword).mockResolvedValue(true);
+    expect((await call(changePassword, change, 'session=abc')).status).toBe(200);
+    const [sql, values] = vi.mocked(pool.query).mock.calls[1];
+    expect(sql).toContain('sessions.token_hash <> $3');
+    expect(values).toEqual(['new-hash', 'user-1', await hashSessionToken('abc')]);
   });
 });

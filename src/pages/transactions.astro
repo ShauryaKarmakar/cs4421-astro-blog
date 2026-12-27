@@ -164,10 +164,13 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
               <h2 id="history-title">Transaction history</h2>
               <p id="history-count" class="panel-description">Loading your transactions…</p>
             </div>
+            <button id="export-csv" class="button-secondary export-button" type="button" disabled>
+              Download CSV
+            </button>
           </div>
           <div class="filters" aria-label="Filter transactions">
             <label class="search-control">
-              <span class="sr-only">Search by description or category</span>
+              <span class="sr-only">Search by description, category or store</span>
               <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.7" cy="8.7" r="5.7" /><path d="m13 13 4 4" /></svg>
               <input id="transaction-search" type="search" placeholder="Search activity" />
             </label>
@@ -177,6 +180,12 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
                 <option value="all">All types</option>
                 <option value="income">Income</option>
                 <option value="expense">Expense</option>
+              </select>
+            </label>
+            <label class="filter-control category-filter">
+              <span class="sr-only">Filter by category</span>
+              <select id="category-filter">
+                <option value="">All categories</option>
               </select>
             </label>
             <label class="filter-control date-filter" for="date-from">
@@ -229,8 +238,9 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
     </WorkspaceLayout>
 
     <script>
-      import { canonicalCategory, categoryOptions } from '../lib/categories';
+      import { canonicalCategory, categoryOptions, usedCategories } from '../lib/categories';
       import { formatCurrencyAmount } from '../lib/currencyFormatting';
+      import { transactionsToCsv } from '../lib/transactionsCsv';
 
       interface Transaction {
         id: string;
@@ -271,6 +281,8 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
       const emptyDescription = document.querySelector<HTMLParagraphElement>('#empty-description');
       const searchInput = document.querySelector<HTMLInputElement>('#transaction-search');
       const typeFilter = document.querySelector<HTMLSelectElement>('#type-filter');
+      const categoryFilter = document.querySelector<HTMLSelectElement>('#category-filter');
+      const exportButton = document.querySelector<HTMLButtonElement>('#export-csv');
       const dateFrom = document.querySelector<HTMLInputElement>('#date-from');
       const dateTo = document.querySelector<HTMLInputElement>('#date-to');
       const typeHelper = document.querySelector<HTMLParagraphElement>('#type-helper');
@@ -310,6 +322,29 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
         );
         fields.category.value = current;
         updateCustomCategory();
+      }
+
+      function renderCategoryFilter(): void {
+        if (!categoryFilter) return;
+        const names = usedCategories(transactions);
+        const selected = names.includes(categoryFilter.value) ? categoryFilter.value : '';
+        categoryFilter.replaceChildren(
+          new Option('All categories', ''),
+          ...names.map((name) => new Option(name, name)),
+        );
+        categoryFilter.value = selected;
+      }
+
+      /** Saves the transactions that are currently listed, so filters apply. */
+      function downloadCsv(): void {
+        const file = new Blob([transactionsToCsv(visibleTransactions())], {
+          type: 'text/csv;charset=utf-8',
+        });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(file);
+        link.download = `unibudget-transactions-${getLocalDate()}.csv`;
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
       }
 
       function chosenCategory(): string {
@@ -375,14 +410,17 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
       function visibleTransactions(): Transaction[] {
         const query = searchInput?.value.trim().toLocaleLowerCase() ?? '';
         const type = typeFilter?.value ?? 'all';
+        const category = categoryFilter?.value ?? '';
+        const categories = usedCategories(transactions);
         const from = dateFrom?.value ?? '';
         const to = dateTo?.value ?? '';
 
         return transactions.filter((transaction) => {
-          const searchText = `${transaction.description} ${transaction.category}`.toLocaleLowerCase();
+          const searchText = `${transaction.description} ${transaction.category} ${transaction.storeName ?? ''}`.toLocaleLowerCase();
           return (
             (!query || searchText.includes(query)) &&
             (type === 'all' || transaction.type === type) &&
+            (!category || canonicalCategory(transaction.category, categories) === category) &&
             (!from || transaction.transactionDate >= from) &&
             (!to || transaction.transactionDate <= to)
           );
@@ -394,6 +432,7 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
         transactionRows.replaceChildren();
         const visible = visibleTransactions();
         historyCount.textContent = `${visible.length} ${visible.length === 1 ? 'transaction' : 'transactions'}`;
+        if (exportButton) exportButton.disabled = visible.length === 0;
 
         if (visible.length === 0) {
           tableWrap.hidden = true;
@@ -562,6 +601,7 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
           transactions = body.transactions;
           // Keep a category that was picked while the list was loading.
           if (fields.category?.value !== CUSTOM_CATEGORY) renderCategoryOptions(fields.category?.value);
+          renderCategoryFilter();
           listStatus.hidden = true;
           renderTransactions();
           return true;
@@ -737,6 +777,8 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
         emptyDescription &&
         searchInput &&
         typeFilter &&
+        categoryFilter &&
+        exportButton &&
         dateFrom &&
         dateTo &&
         fields.type.length > 0 &&
@@ -771,7 +813,8 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
           if (target.dataset.action === 'delete') void deleteTransaction(transaction);
         });
 
-        for (const filter of [searchInput, typeFilter, dateFrom, dateTo]) {
+        exportButton.addEventListener('click', downloadCsv);
+        for (const filter of [searchInput, typeFilter, categoryFilter, dateFrom, dateTo]) {
           filter.addEventListener('input', renderTransactions);
           filter.addEventListener('change', renderTransactions);
         }
@@ -1282,11 +1325,16 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
     margin-bottom: 18px;
   }
 
+  .history-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
   .filters {
     display: flex;
     min-width: 0;
+    flex-wrap: wrap;
     align-items: flex-end;
-    justify-content: flex-end;
     gap: 8px;
   }
 
@@ -1327,6 +1375,24 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
     padding: 0 8px;
     color: #aeb9c9;
     font-size: 0.66rem;
+  }
+
+  .category-filter {
+    width: 150px;
+  }
+
+  .history-heading .panel-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .export-button {
+    min-height: 36px;
+    flex: 0 0 auto;
+    padding: 0 13px;
+    font-size: 0.72rem;
   }
 
   .date-filter {
