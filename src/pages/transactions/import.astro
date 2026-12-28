@@ -1,0 +1,608 @@
+---
+import BaseHead from '@/components/BaseHead.astro';
+import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
+---
+
+<!doctype html>
+<html lang="en" class="workspace-page">
+  <head>
+    <BaseHead
+      title="Import a bank statement - UniBudget"
+      description="Add transactions from a bank statement file."
+    />
+  </head>
+  <body class="auth-page workspace-page import-page">
+    <WorkspaceLayout activePage="transactions">
+      <main class="workspace-content">
+        <a class="back-link" href="/transactions">← Back to transactions</a>
+        <header class="intro">
+          <h1>Import a bank statement</h1>
+          <p>Add many transactions at once from a file you download from your bank.</p>
+        </header>
+
+        <section class="panel" aria-labelledby="choose-title">
+          <h2 id="choose-title">Choose your file</h2>
+          <ol class="steps">
+            <li>In your bank’s app or website, open your account and find <strong>Statement</strong> or <strong>Export</strong>.</li>
+            <li>Pick the dates you want, and choose <strong>CSV</strong> as the format. In Revolut, choose <strong>Excel</strong>.</li>
+            <li>Choose that file here. You can check everything before it is saved.</li>
+          </ol>
+          <label id="drop-zone" class="drop-zone">
+            <input id="statement-file" class="sr-only" type="file" accept=".csv,.txt,.tsv,text/csv" disabled />
+            <strong id="file-label">Loading…</strong>
+            <span>or drop it here</span>
+          </label>
+          <p id="file-error" class="message error" role="alert"></p>
+          <p class="privacy">
+            <strong>Your file stays on this device.</strong> UniBudget never connects to your bank or asks for your
+            bank login. It saves only the date, amount, description and category of the transactions you add.
+            Account and card numbers are removed.
+          </p>
+        </section>
+
+        <section id="review" class="panel" aria-labelledby="review-title" hidden>
+          <h2 id="review-title" tabindex="-1">Check before adding</h2>
+          <p id="review-summary" class="summary"></p>
+          <ul id="review-notes" class="notes"></ul>
+          <button id="swap" class="secondary" type="button" hidden>These are payments, not income. Swap them</button>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col"><input id="select-all" type="checkbox" aria-label="Select every transaction" /></th>
+                  <th scope="col">Date</th>
+                  <th scope="col">Description</th>
+                  <th scope="col">Category</th>
+                  <th scope="col" class="amount">Amount</th>
+                </tr>
+              </thead>
+              <tbody id="review-rows"></tbody>
+            </table>
+          </div>
+          <label id="balance-choice" class="balance-choice" hidden>
+            <input id="use-balance" type="checkbox" />
+            <span id="balance-choice-text"></span>
+          </label>
+          <div class="actions">
+            <p id="import-status" class="message" role="status"></p>
+            <button id="cancel" class="secondary" type="button">Cancel</button>
+            <button id="import" class="primary" type="button">Add transactions</button>
+          </div>
+        </section>
+
+        <section id="done" class="panel" aria-labelledby="done-title" hidden>
+          <h2 id="done-title" tabindex="-1"></h2>
+          <p id="done-text" class="summary" role="status"></p>
+          <div class="actions">
+            <button id="undo" class="secondary" type="button">Undo this import</button>
+            <a class="primary" href="/transactions">View transactions</a>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="balance-title">
+          <h2 id="balance-title">Bank balance</h2>
+          <p class="summary">How much is in your account now. It appears on your overview and does not change your totals.</p>
+          <form id="balance-form" class="balance-form">
+            <label>Balance (EUR)
+              <input id="balance-amount" type="number" step="0.01" min="-9999999999.99" max="9999999999.99" placeholder="0.00" required />
+            </label>
+            <label>On this date
+              <input id="balance-date" type="date" required />
+            </label>
+            <button class="secondary" type="submit">Save balance</button>
+            <button id="balance-remove" class="secondary" type="button" hidden>Remove</button>
+          </form>
+          <p id="balance-status" class="message" role="status"></p>
+        </section>
+      </main>
+    </WorkspaceLayout>
+
+    <script>
+      import {
+        decodeStatement,
+        findDuplicates,
+        readStatement,
+        shopKey,
+        StatementError,
+        suggestCategory,
+        type Statement,
+        type StatementRow,
+      } from '../../lib/bankStatement';
+      import { categoryOptions } from '../../lib/categories';
+      import { formatCurrencyAmount } from '../../lib/currencyFormatting';
+
+      interface SavedTransaction {
+        type: 'income' | 'expense';
+        amount: string;
+        category: string;
+        description: string;
+        transactionDate: string;
+        storeName: string | null;
+      }
+      interface Balance {
+        amount: string;
+        date: string;
+      }
+      interface ReviewRow extends StatementRow {
+        chosen: boolean;
+        chosenCategory: string;
+        duplicate: boolean;
+      }
+
+      const MAX_FILE_BYTES = 2_000_000;
+      const MAX_LINES = 2_000;
+      const BATCH = 500;
+
+      const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+      const fileInput = element<HTMLInputElement>('statement-file');
+      const dropZone = element<HTMLLabelElement>('drop-zone');
+      const fileLabel = element('file-label');
+      const fileError = element('file-error');
+      const review = element('review');
+      const reviewRows = element<HTMLTableSectionElement>('review-rows');
+      const selectAll = element<HTMLInputElement>('select-all');
+      const importButton = element<HTMLButtonElement>('import');
+      const cancelButton = element<HTMLButtonElement>('cancel');
+      const swapButton = element<HTMLButtonElement>('swap');
+      const importStatus = element('import-status');
+      const useBalance = element<HTMLInputElement>('use-balance');
+      const done = element('done');
+      const undoButton = element<HTMLButtonElement>('undo');
+      const balanceForm = element<HTMLFormElement>('balance-form');
+      const balanceAmount = element<HTMLInputElement>('balance-amount');
+      const balanceDate = element<HTMLInputElement>('balance-date');
+      const balanceRemove = element<HTMLButtonElement>('balance-remove');
+      const balanceStatus = element('balance-status');
+
+      let saved: SavedTransaction[] = [];
+      let savedBalance: Balance | null = null;
+      let statement: Statement | null = null;
+      let rows: ReviewRow[] = [];
+      let importedIds: string[] = [];
+
+      async function api<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
+        let response: Response;
+        try {
+          response = await fetch(url, {
+            method,
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+            ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+          });
+        } catch {
+          throw new Error('Unable to reach the server. Check your connection and try again.');
+        }
+        if (response.status === 401) {
+          window.location.assign('/login');
+          throw new Error('Your session has ended. Please log in again.');
+        }
+        const result = (await response.json().catch(() => ({}))) as T & { error?: string };
+        if (!response.ok) throw new Error(result.error ?? 'Something went wrong. Please try again.');
+        return result;
+      }
+
+      const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'Something went wrong.');
+      const count = (amount: number, word = 'transaction') => `${amount} ${word}${amount === 1 ? '' : 's'}`;
+      const signed = (amount: string) =>
+        `${amount.startsWith('-') ? '−' : ''}${formatCurrencyAmount(amount.replace('-', ''))}`;
+      const showDate = (date: string) =>
+        new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+          .format(new Date(`${date}T00:00:00Z`));
+
+      function today(): string {
+        const now = new Date();
+        return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+      }
+
+      function showBalance(balance: Balance | null): void {
+        savedBalance = balance;
+        balanceAmount.value = balance?.amount ?? '';
+        balanceDate.value = balance?.date ?? today();
+        balanceRemove.hidden = !balance;
+      }
+
+      async function loadSaved(): Promise<void> {
+        saved = (await api<{ transactions: SavedTransaction[] }>('/api/transactions')).transactions;
+      }
+
+      function prepareRows(source: readonly StatementRow[]): void {
+        const duplicates = findDuplicates(source, saved);
+        rows = source.map((row, index) => ({
+          ...row,
+          chosenCategory: suggestCategory(row, saved),
+          duplicate: duplicates[index],
+          chosen: !duplicates[index] && !row.transfer,
+        }));
+      }
+
+      function updateTotals(): void {
+        const chosen = rows.filter((row) => row.chosen).length;
+        importButton.textContent = chosen ? `Add ${count(chosen)}` : 'Add transactions';
+        importButton.disabled = chosen === 0;
+        selectAll.checked = chosen === rows.length;
+        selectAll.indeterminate = chosen > 0 && chosen < rows.length;
+      }
+
+      function renderNotes(): void {
+        if (!statement) return;
+        const { skipped } = statement;
+        const duplicates = rows.filter((row) => row.duplicate).length;
+        const transfers = rows.filter((row) => row.transfer && !row.duplicate).length;
+        const notes = [
+          duplicates && `${count(duplicates)} already in UniBudget, so not ticked.`,
+          transfers && `${count(transfers, 'transfer')} between your own accounts, so not ticked.`,
+          skipped.notCompleted && `${count(skipped.notCompleted, 'line')} left out: pending or cancelled.`,
+          skipped.otherCurrency && `${count(skipped.otherCurrency, 'line')} left out: not in euros.`,
+          skipped.otherAccount && `${count(skipped.otherAccount, 'line')} left out: from a savings pocket.`,
+          skipped.unreadable && `${count(skipped.unreadable, 'line')} could not be read. Check nothing is missing.`,
+        ].filter((note): note is string => Boolean(note));
+        element('review-notes').replaceChildren(
+          ...notes.map((note) => Object.assign(document.createElement('li'), { textContent: note })),
+        );
+        const dates = rows.map((row) => row.date).sort();
+        element('review-summary').textContent =
+          `Found ${count(rows.length)} from ${showDate(dates[0])} to ${showDate(dates[dates.length - 1])}. ` +
+          'Untick anything you do not want, and change any category that looks wrong.';
+        // Some card statements list payments without a minus sign.
+        swapButton.hidden = rows.length < 2 || rows.some((row) => row.type === 'expense');
+      }
+
+      function renderRows(): void {
+        const options = {
+          income: categoryOptions('income', saved),
+          expense: categoryOptions('expense', saved),
+        };
+        reviewRows.replaceChildren(
+          ...rows.map((row, index) => {
+            const line = document.createElement('tr');
+            line.dataset.index = String(index);
+            line.classList.toggle('unchosen', !row.chosen);
+            const cell = (className: string, ...content: (Node | string)[]) => {
+              const item = document.createElement('td');
+              item.className = className;
+              item.append(...content);
+              line.append(item);
+            };
+            const name = row.description || 'No description';
+
+            const tick = document.createElement('input');
+            tick.type = 'checkbox';
+            tick.checked = row.chosen;
+            tick.setAttribute('aria-label', `Add ${name}`);
+            cell('tick', tick);
+            cell('date', showDate(row.date));
+            const tag = row.duplicate ? 'Already added' : row.transfer ? 'Own transfer' : '';
+            const title = Object.assign(document.createElement('span'), { textContent: name, className: 'name' });
+            cell(
+              'description',
+              title,
+              ...(tag ? [Object.assign(document.createElement('span'), { textContent: tag, className: 'tag' })] : []),
+            );
+            const select = document.createElement('select');
+            select.setAttribute('aria-label', `Category for ${name}`);
+            const names = options[row.type].includes(row.chosenCategory)
+              ? options[row.type]
+              : [...options[row.type], row.chosenCategory];
+            select.append(...names.map((option) => new Option(option, option)));
+            select.value = row.chosenCategory;
+            cell('category', select);
+            cell(`amount ${row.type}`, `${row.type === 'income' ? '+' : '−'}${formatCurrencyAmount(row.amount)}`);
+            return line;
+          }),
+        );
+        updateTotals();
+      }
+
+      function closeReview(): void {
+        review.hidden = true;
+        statement = null;
+        rows = [];
+        reviewRows.replaceChildren();
+        fileInput.value = '';
+        fileLabel.textContent = 'Choose a statement file';
+      }
+
+      async function openFile(file: File): Promise<void> {
+        closeReview();
+        done.hidden = true;
+        fileError.textContent = '';
+        importStatus.textContent = '';
+        try {
+          if (file.size > MAX_FILE_BYTES) {
+            throw new StatementError('This file is too large. Download a shorter date range and try again.');
+          }
+          const result = readStatement(decodeStatement(new Uint8Array(await file.arrayBuffer())));
+          if (result.rows.length > MAX_LINES) {
+            throw new StatementError(`This file has more than ${MAX_LINES} transactions. Download a shorter date range.`);
+          }
+          await loadSaved();
+          statement = result;
+          prepareRows(result.rows);
+          fileLabel.textContent = file.name;
+          const { balance } = result;
+          element('balance-choice').hidden = !balance;
+          // Do not replace a newer balance with one from an older statement.
+          useBalance.checked = Boolean(balance && (!savedBalance || balance.date >= savedBalance.date));
+          element('balance-choice-text').textContent = balance
+            ? `Also save my bank balance: ${signed(balance.amount)} on ${showDate(balance.date)}`
+            : '';
+          renderNotes();
+          renderRows();
+          review.hidden = false;
+          element('review-title').focus();
+        } catch (error) {
+          fileInput.value = '';
+          fileError.textContent = messageOf(error);
+        }
+      }
+
+      async function runImport(): Promise<void> {
+        const chosen = rows.filter((row) => row.chosen);
+        const balance = useBalance.checked ? statement?.balance : null;
+        importButton.disabled = true;
+        cancelButton.disabled = true;
+        importStatus.className = 'message';
+        importStatus.textContent = 'Adding…';
+        importedIds = [];
+        try {
+          for (let start = 0; start < chosen.length; start += BATCH) {
+            const { ids } = await api<{ ids: string[] }>('/api/transactions/import', 'POST', {
+              transactions: chosen.slice(start, start + BATCH).map((row) => ({
+                type: row.type,
+                amount: row.amount,
+                category: row.chosenCategory,
+                description: row.description,
+                transactionDate: row.date,
+              })),
+            });
+            importedIds.push(...ids);
+          }
+          let balanceNote = '';
+          if (balance) {
+            try {
+              showBalance((await api<{ balance: Balance }>('/api/balance', 'PUT', balance)).balance);
+              balanceNote = ' Your bank balance is saved too.';
+            } catch {
+              balanceNote = ' Your bank balance could not be saved. You can enter it below.';
+            }
+          }
+          closeReview();
+          element('done-title').textContent = `${count(importedIds.length)} added`;
+          element('done-text').textContent =
+            `You can import the same file again safely: anything already added is spotted.${balanceNote}`;
+          undoButton.hidden = false;
+          done.hidden = false;
+          element('done-title').focus();
+        } catch (error) {
+          // Some may have been saved, even if the answer was lost. Look again before a retry.
+          const reason = messageOf(error);
+          try {
+            await loadSaved();
+            const picked = rows;
+            prepareRows(rows);
+            rows = rows.map((row, index) => ({
+              ...row,
+              chosenCategory: picked[index].chosenCategory,
+              chosen: picked[index].chosen && !(row.duplicate && !picked[index].duplicate),
+            }));
+            renderNotes();
+            renderRows();
+            importStatus.textContent = `${reason} Anything that was saved is now marked “Already added”.`;
+          } catch {
+            importStatus.textContent = `${reason} Choose the file again to see what was saved.`;
+          }
+          importStatus.className = 'message error';
+        } finally {
+          cancelButton.disabled = false;
+          updateTotals();
+        }
+      }
+
+      async function undoImport(): Promise<void> {
+        undoButton.disabled = true;
+        try {
+          while (importedIds.length > 0) {
+            await api('/api/transactions/import', 'DELETE', { ids: importedIds.slice(0, BATCH) });
+            importedIds = importedIds.slice(BATCH);
+          }
+          element('done-title').textContent = 'Import undone';
+          element('done-text').textContent = 'Those transactions have been removed. A bank balance you saved is still there.';
+          undoButton.hidden = true;
+        } catch (error) {
+          element('done-text').textContent = `${messageOf(error)} The import was not fully undone.`;
+        } finally {
+          undoButton.disabled = false;
+        }
+      }
+
+      fileInput.addEventListener('change', () => {
+        const file = fileInput.files?.[0];
+        if (file) void openFile(file);
+      });
+      for (const name of ['dragover', 'dragleave', 'drop'] as const) {
+        dropZone.addEventListener(name, (event) => {
+          event.preventDefault();
+          dropZone.classList.toggle('over', name === 'dragover');
+          const file = name === 'drop' && !fileInput.disabled ? event.dataTransfer?.files[0] : undefined;
+          if (file) void openFile(file);
+        });
+      }
+
+      reviewRows.addEventListener('change', (event) => {
+        const target = event.target as HTMLInputElement | HTMLSelectElement;
+        const line = target.closest<HTMLTableRowElement>('tr');
+        const row = rows[Number(line?.dataset.index)];
+        if (!row || !line) return;
+        if (target instanceof HTMLInputElement) {
+          row.chosen = target.checked;
+          line.classList.toggle('unchosen', !row.chosen);
+          updateTotals();
+          return;
+        }
+        // One choice covers every line from the same shop.
+        const shop = shopKey(row.description);
+        let others = 0;
+        rows.forEach((other, index) => {
+          const same = other === row || (shop && other.type === row.type && shopKey(other.description) === shop);
+          if (!same || other.chosenCategory === target.value) return;
+          if (other !== row) others += 1;
+          other.chosenCategory = target.value;
+          const select = reviewRows.rows[index].querySelector('select');
+          if (select) select.value = target.value;
+        });
+        importStatus.className = 'message';
+        importStatus.textContent = others ? `Also changed ${count(others, 'other line')} from ${row.description}.` : '';
+      });
+      selectAll.addEventListener('change', () => {
+        for (const row of rows) row.chosen = selectAll.checked;
+        renderRows();
+      });
+      swapButton.addEventListener('click', () => {
+        prepareRows(rows.map(({ date, amount, description, transfer }) => ({
+          date, amount, description, transfer, type: 'expense',
+        })));
+        renderNotes();
+        renderRows();
+      });
+      importButton.addEventListener('click', () => void runImport());
+      cancelButton.addEventListener('click', closeReview);
+      undoButton.addEventListener('click', () => void undoImport());
+
+      async function changeBalance(method: 'PUT' | 'DELETE'): Promise<void> {
+        balanceStatus.className = 'message';
+        balanceStatus.textContent = '';
+        try {
+          const body = method === 'PUT'
+            ? { amount: Number(balanceAmount.value).toFixed(2), date: balanceDate.value }
+            : undefined;
+          showBalance((await api<{ balance: Balance | null }>('/api/balance', method, body)).balance);
+          balanceStatus.textContent = method === 'PUT' ? 'Balance saved.' : 'Balance removed.';
+        } catch (error) {
+          balanceStatus.className = 'message error';
+          balanceStatus.textContent = messageOf(error);
+        }
+      }
+      balanceForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        void changeBalance('PUT');
+      });
+      balanceRemove.addEventListener('click', () => void changeBalance('DELETE'));
+
+      showBalance(null);
+      fileInput.disabled = false;
+      fileLabel.textContent = 'Choose a statement file';
+      api<{ balance: Balance | null }>('/api/balance')
+        .then(({ balance }) => {
+          // Keep anything typed while this was loading.
+          if (!balanceAmount.value) showBalance(balance);
+        })
+        .catch((error) => {
+          balanceStatus.className = 'message error';
+          balanceStatus.textContent = messageOf(error);
+        });
+    </script>
+  </body>
+</html>
+
+<style>
+  .back-link { color: var(--color-text-secondary); font-size: 0.85rem; text-decoration: none; }
+  .back-link:hover { color: var(--color-accent-hover); }
+  .intro { margin: 26px 0 24px; }
+  h1 { margin: 0; color: var(--color-text-primary); font-size: clamp(1.8rem, 5vw, 2.5rem); font-weight: 600; letter-spacing: -0.04em; line-height: 1.15; }
+  .intro p { margin: 10px 0 0; color: var(--color-text-secondary); }
+  .panel {
+    margin-bottom: 20px;
+    padding: 24px;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-lg);
+    background: linear-gradient(150deg, var(--glass-surface-strong), var(--glass-surface));
+    box-shadow: var(--glass-shadow);
+  }
+  h2 { margin: 0 0 8px; color: var(--color-text-primary); font-size: 1.15rem; font-weight: 600; outline: none; }
+  .steps { margin: 0 0 18px; padding-left: 20px; color: var(--color-text-secondary); font-size: 0.88rem; line-height: 1.7; }
+  .steps strong, .privacy strong { color: var(--color-text-primary); }
+  .drop-zone {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    padding: 28px 16px;
+    border: 2px dashed var(--color-border-strong);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-input);
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    font-size: 0.8rem;
+    text-align: center;
+  }
+  .drop-zone strong { max-width: 100%; overflow-wrap: anywhere; color: var(--color-accent-hover); font-size: 1rem; }
+  .drop-zone:hover, .drop-zone.over { border-color: var(--color-accent); }
+  .drop-zone:focus-within { outline: 3px solid var(--color-focus-ring); outline-offset: 3px; }
+  .privacy, .summary { color: var(--color-text-secondary); font-size: 0.85rem; line-height: 1.6; }
+  .privacy { margin: 14px 0 0; }
+  .summary { margin: 0 0 12px; }
+  .notes { margin: 0 0 14px; padding-left: 20px; color: var(--color-text-secondary); font-size: 0.82rem; line-height: 1.7; }
+  .notes:empty { display: none; }
+  .message { min-height: 1.4em; margin: 10px 0 0; color: var(--color-text-secondary); font-size: 0.85rem; }
+  .message.error { color: var(--color-danger); }
+  .table-scroll { max-height: 560px; overflow: auto; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+  table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem; }
+  th { position: sticky; z-index: 1; top: 0; padding: 10px; background: #18202f; color: var(--color-text-secondary); font-size: 0.75rem; font-weight: 600; }
+  tbody :global(td) { padding: 8px 10px; border-top: 1px solid var(--color-border); color: var(--color-text-secondary); }
+  tbody :global(tr.unchosen .description),
+  tbody :global(tr.unchosen .date),
+  tbody :global(tr.unchosen .amount) { opacity: 0.6; }
+  tbody :global(.date) { white-space: nowrap; }
+  tbody :global(.name) { overflow-wrap: anywhere; color: var(--color-text-primary); font-weight: 600; }
+  tbody :global(.tag) { display: inline-block; margin-left: 8px; padding: 1px 8px; border: 1px solid var(--color-border-strong); border-radius: 999px; font-size: 0.7rem; white-space: nowrap; }
+  tbody :global(select) { width: 100%; min-width: 130px; height: 36px; padding: 0 8px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-input); color: var(--color-text-primary); font: inherit; }
+  .amount, tbody :global(.amount) { text-align: right; white-space: nowrap; }
+  tbody :global(.amount) { font-weight: 600; font-variant-numeric: tabular-nums; }
+  tbody :global(.amount.income) { color: var(--color-success); }
+  tbody :global(.amount.expense) { color: var(--color-danger); }
+  input[type='checkbox'], tbody :global(input[type='checkbox']) { width: 18px; height: 18px; flex: 0 0 auto; margin: 0; accent-color: var(--color-accent); }
+  .balance-choice { display: flex; align-items: center; gap: 10px; margin-top: 16px; color: var(--color-text-primary); font-size: 0.88rem; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+  .actions .message { flex: 1 1 220px; margin: 0; }
+  .primary, .secondary {
+    display: inline-flex;
+    min-height: 43px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 16px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-primary);
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .primary { border-color: rgba(165, 192, 255, 0.62); background: linear-gradient(135deg, #5a80d6, #466fc1); color: #fff; }
+  .primary:disabled, .secondary:disabled { cursor: not-allowed; opacity: 0.55; }
+  .secondary:hover:not(:disabled) { border-color: var(--color-accent); }
+  .primary:focus-visible, .secondary:focus-visible, .back-link:focus-visible, tbody :global(select:focus-visible) { outline: 3px solid var(--color-focus-ring); outline-offset: 2px; }
+  #swap { margin-bottom: 14px; }
+  .balance-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+  .balance-form label { display: grid; flex: 1 1 170px; gap: 7px; color: var(--color-text-primary); font-size: 0.78rem; font-weight: 600; }
+  .balance-form input { width: 100%; min-width: 0; height: 43px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-input); color: var(--color-text-primary); color-scheme: dark; font: inherit; }
+
+  @media (max-width: 640px) {
+    .panel { padding: 18px 15px; }
+    .table-scroll { max-height: none; border: 0; }
+    table, tbody { display: block; }
+    thead, thead tr { display: block; }
+    thead th:not(:first-child) { display: none; }
+    thead th:first-child { display: block; padding: 6px 12px 10px; background: none; }
+    thead th:first-child::after { margin-left: 10px; content: 'Select all'; vertical-align: 4px; }
+    tbody :global(tr) { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 6px 10px; margin-bottom: 10px; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+    tbody :global(td) { padding: 0; border: 0; }
+    tbody :global(.tick) { grid-row: 1 / 4; }
+    tbody :global(.description) { grid-column: 2; grid-row: 1; }
+    tbody :global(.amount) { grid-column: 3; grid-row: 1; }
+    tbody :global(.date) { grid-column: 2 / 4; grid-row: 2; }
+    tbody :global(.category) { grid-column: 2 / 4; grid-row: 3; }
+    .actions .primary, .actions .secondary { flex: 1 1 auto; }
+  }
+</style>

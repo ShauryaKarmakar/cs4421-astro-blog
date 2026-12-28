@@ -152,7 +152,7 @@ export function parseTransactionInput(
   return { valid: true, value };
 }
 
-function isValidDate(value: string): boolean {
+export function isValidDate(value: string): boolean {
   const match = datePattern.exec(value);
   if (!match) return false;
 

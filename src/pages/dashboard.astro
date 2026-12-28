@@ -1,6 +1,7 @@
 ---
 import BaseHead from '@/components/BaseHead.astro';
 import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
+import { formatCurrencyAmount } from '@/lib/currencyFormatting';
 import { pool } from '@/lib/db';
 import { getSessionCookie, validateSession } from '@/lib/session';
 
@@ -18,11 +19,24 @@ if (!userId) {
   return Astro.redirect('/login', 303);
 }
 
-const recovery = await pool.query<{ has_code: boolean }>(
-  'SELECT recovery_code_hash IS NOT NULL AS has_code FROM users WHERE id = $1',
+const account = await pool.query<{
+  has_code: boolean;
+  bank_balance: string | null;
+  bank_balance_date: string | null;
+}>(
+  `SELECT recovery_code_hash IS NOT NULL AS has_code,
+          bank_balance::text AS bank_balance,
+          bank_balance_date::text AS bank_balance_date
+   FROM users WHERE id = $1`,
   [userId],
 );
-const needsRecoveryCode = !recovery.rows[0]?.has_code;
+const needsRecoveryCode = !account.rows[0]?.has_code;
+const { bank_balance: bankBalance, bank_balance_date: bankBalanceDate } = account.rows[0] ?? {};
+const bankBalanceText = bankBalance &&
+  `${bankBalance.startsWith('-') ? '−' : ''}${formatCurrencyAmount(bankBalance.replace('-', ''))}`;
+const bankBalanceDay = bankBalanceDate && new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+}).format(new Date(`${bankBalanceDate}T00:00:00Z`));
 ---
 
 <!doctype html>
@@ -91,6 +105,12 @@ const needsRecoveryCode = !recovery.rows[0]?.has_code;
               <p class="metric-note">Across all recorded transactions</p>
             </article>
           </div>
+          <p class="bank-balance">
+            {bankBalanceText
+              ? <span>In your bank: <strong>{bankBalanceText}</strong> on {bankBalanceDay}</span>
+              : <span>Add your bank balance or import a statement to see how much you have.</span>}
+            <a href="/transactions/import">{bankBalanceText ? 'Update' : 'Import or add'}</a>
+          </p>
           <div id="dashboard-load-state" class="dashboard-load-state" role="status" aria-live="polite">
             <span id="dashboard-load-message">Loading your transaction data…</span>
             <button id="dashboard-retry" type="button" hidden>Try again</button>
@@ -743,6 +763,31 @@ const needsRecoveryCode = !recovery.rows[0]?.has_code;
 </html>
 
 <style>
+  .bank-balance {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 16px;
+    margin: 14px 0 0;
+    padding: 13px 18px;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-md);
+    background: var(--glass-surface);
+    color: var(--color-text-secondary);
+    font-size: 0.88rem;
+  }
+
+  .bank-balance strong {
+    color: var(--color-text-primary);
+    font-size: 1.05rem;
+  }
+
+  .bank-balance a {
+    color: var(--color-accent-hover);
+    font-weight: 600;
+  }
+
   .dashboard-main {
     --border: var(--color-border);
     --muted: var(--color-text-secondary);

@@ -60,6 +60,7 @@ describe('migration checksums', () => {
       '03_create_monthly_budgets.sql',
       '04_migrate_to_overall_monthly_budgets.sql',
       '05_add_recovery_code.sql',
+      '06_add_bank_balance.sql',
     ]);
     expect(entries.every((entry) => /^[0-9a-f]{64}$/.test(entry.checksum))).toBe(
       true,

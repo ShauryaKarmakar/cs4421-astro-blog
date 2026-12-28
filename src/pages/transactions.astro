@@ -35,6 +35,7 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
             <h2 id="form-title">Add transaction</h2>
             <p class="panel-description">Add income or an expense to your history.</p>
           </div>
+          <a class="button-secondary import-link" href="/transactions/import">Import bank statement</a>
         </div>
 
         <form id="transaction-form" class="transaction-form">
@@ -205,7 +206,7 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
             <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3" /><path d="M8 8h8M8 12h5M8 16h3" /></svg>
           </span>
           <h3 id="empty-title">Your history starts here</h3>
-          <p id="empty-description">Transactions you add will appear here. Start with the form above to record your first entry.</p>
+          <p id="empty-description">Transactions you add will appear here. Use the form above, or import a bank statement.</p>
         </div>
 
         <div id="table-wrap" class="table-wrap" hidden>
@@ -440,7 +441,7 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
           if (transactions.length === 0) {
             if (emptyTitle) emptyTitle.textContent = 'Your history starts here';
             if (emptyDescription) {
-              emptyDescription.textContent = 'Transactions you add will appear here. Start with the form above to record your first entry.';
+              emptyDescription.textContent = 'Transactions you add will appear here. Use the form above, or import a bank statement.';
             }
           } else {
             if (emptyTitle) emptyTitle.textContent = 'No matching transactions';
@@ -1386,6 +1387,16 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
+  }
+
+  .import-link {
+    text-align: center;
+    text-decoration: none;
+  }
+
+  .import-link:focus-visible {
+    outline: 3px solid var(--color-focus-ring);
+    outline-offset: 3px;
   }
 
   .export-button {
