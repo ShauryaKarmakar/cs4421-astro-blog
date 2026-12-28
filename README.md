@@ -1,8 +1,30 @@
 # UniBudget
 
-UniBudget is a server-rendered Astro application for managing transactions and
-overall monthly budgets. It uses the Astro Node standalone adapter and
-PostgreSQL for user, session, transaction, and budget data.
+UniBudget is a web app that helps students track their money. It is built with
+Astro and runs free on Render, with its data in a free Supabase PostgreSQL
+project.
+
+The app does these things today:
+
+- **Transactions**: records income and expenses with a description, category
+  and date, and can show your bank balance.
+- **Budgets**: keeps one overall budget for each month and shows spending
+  against it.
+- **Statement import**: reads a CSV, Excel or OFX bank statement on your own
+  device, lets you check the rows and categories, and saves only what you
+  choose. The file is never uploaded, and repeats are spotted.
+- **Recovery codes**: gives each account a recovery code so a forgotten
+  password can be reset without email.
+- **Public blog**: static articles in `src/content/blog`, published separately
+  as described below.
+
+The AWS resources and the CDK app in `hello-cdk/` are kept as coursework
+evidence. They do not run the live site. The live site is deployed to Render as
+described in [Free deployment on Render](./docs/render-deployment.md) and
+[`render.yaml`](./render.yaml).
+
+It uses the Astro Node standalone adapter and PostgreSQL for user, session,
+transaction, and budget data.
 
 ## Requirements
 
@@ -63,8 +85,12 @@ The root [dockerfile](./dockerfile) builds and runs the Astro standalone Node
 server. The production database is Supabase PostgreSQL through the session
 pooler. The application requires `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`,
 `PGPASSWORD`, `PGSSLMODE=verify-full`, and the Supabase CA certificate supplied
-through `SUPABASE_CA_CERT`; the CDK tasks read those values from AWS Secrets
-Manager. Never commit credentials, certificates, or `.env` files.
+through `SUPABASE_CA_CERT`. The live app runs on Render's free plan with these
+values set in Render; in the AWS coursework setup, the CDK tasks read them from
+AWS Secrets Manager. Never commit credentials, certificates, or `.env` files.
+
+The AWS deployment, ECS, CloudFront and CloudWatch parts below are kept as
+coursework evidence. They do not run the live site.
 
 The application fails closed in production if it connects as a role other than
 `unibudget_app`. `/api/health` performs a bounded `SELECT 1` and is the ALB
@@ -72,8 +98,11 @@ readiness probe; `/api/live` answers from the process alone and is the ECS
 container liveness probe, so a database outage drains the target group
 without replacing healthy tasks.
 
-Deployment is manual through the OIDC-based GitHub Actions workflow described
-in [deployment and migration guidance](./docs/deployment.md). The original RDS
+For the live site, every push to `main` that passes CI deploys to Render through
+`.github/workflows/deploy-render.yml`; see
+[Free deployment on Render](./docs/render-deployment.md). In the AWS coursework
+setup, deployment is manual through the OIDC-based GitHub Actions workflow
+described in [deployment and migration guidance](./docs/deployment.md). The original RDS
 resources remain in the CDK stack but are no longer used by the application;
 they must not be removed without a verified snapshot and an approved cost
 decision.
