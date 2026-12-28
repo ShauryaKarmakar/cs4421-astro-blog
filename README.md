@@ -12,6 +12,22 @@ PostgreSQL for user, session, transaction, and budget data.
 
 ## Local development
 
+To try or test the app, use an empty, throwaway database. No setup or password is
+needed, and it never connects to the live site:
+
+```powershell
+npm ci
+npm run test:app
+```
+
+Open http://localhost:4400. Press Ctrl+C to stop it and delete the test data. See
+[testing](./docs/testing.md).
+
+### Use a Supabase project
+
+> **Warning:** These commands connect to whichever project you name. Never use the
+> live project's details for development or testing: it holds real people's data.
+
 ```powershell
 npm ci
 $env:DATABASE_URL = "postgresql://unibudget_app.PROJECT_REF:USER_PASSWORD@HOST:5432/postgres"
