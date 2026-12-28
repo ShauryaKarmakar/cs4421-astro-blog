@@ -146,6 +146,34 @@ describe('PDF statements', () => {
     ]);
   });
 
+  it('counts a payment whose amount is not under any heading, instead of dropping it', () => {
+    const pages = [page(
+      [[40, 'Date'], [110, 'Details'], right(380, 'Paid out'), right(470, 'Paid in')],
+      [[40, '01 Dec 2026'], [110, 'Shop'], right(380, '5.00')],
+      [[40, '02 Dec 2026'], [110, 'Far away'], right(230, '7.00')],
+    )];
+    expect(rowsOf(pages)).toEqual([['2026-12-01', 'expense', '5.00', 'Shop']]);
+    expect(read(pages).skipped.unreadable).toBe(1);
+  });
+
+  it('reads a statement whose tables use different kinds of amount columns', () => {
+    const pages = [page(
+      [[40, 'Date'], [110, 'Details'], right(380, 'Amount')],
+      [[40, '01 Dec 2026'], [110, 'Card shop'], right(380, '-5.00')],
+      [[40, '02 Dec 2026'], [110, 'Refund'], right(380, '3.00')],
+    ), page(
+      [[40, 'Date'], [110, 'Details'], right(380, 'Paid out'), right(470, 'Paid in')],
+      [[40, '03 Dec 2026'], [110, 'Rent'], right(380, '600.00')],
+      [[40, '04 Dec 2026'], [110, 'Wages'], right(470, '80.00')],
+    )];
+    expect(rowsOf(pages)).toEqual([
+      ['2026-12-01', 'expense', '5.00', 'Card shop'],
+      ['2026-12-02', 'income', '3.00', 'Refund'],
+      ['2026-12-03', 'expense', '600.00', 'Rent'],
+      ['2026-12-04', 'income', '80.00', 'Wages'],
+    ]);
+  });
+
   it('says when a PDF is only a picture, or has no transactions', () => {
     expect(() => tablesFromPages([[]])).toThrow(/scan or a photo/);
     expect(() => tablesFromPages([page([[40, 'Dear customer, thank you for banking with us.']])])).toThrow(/no transactions/i);

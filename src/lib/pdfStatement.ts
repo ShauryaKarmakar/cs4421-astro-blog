@@ -199,7 +199,11 @@ export function tablesFromPages(pages: readonly (readonly PdfText[])[]): Table[]
     }
     const text = words.join(' ').trim();
     if (Object.keys(amounts).length === 0) {
-      if (text) waiting.text.push(text);
+      if (starts && words.some((word) => /\d[.,]\d{2}$/.test(word) && isMoney(word))) {
+        // A payment with an amount in no known column. It is counted as unreadable, not dropped.
+        table.push([date, text, '?', '?', '', '', ...section]);
+        waiting = { text: [], dated: false };
+      } else if (text) waiting.text.push(text);
       continue;
     }
     // A payment can start with its date on one line and finish with its amount on the next.
@@ -213,10 +217,14 @@ export function tablesFromPages(pages: readonly (readonly PdfText[])[]): Table[]
   }
 
   if (table.length > 1) {
-    const single = layout?.money.some(({ role }) => role === 'amount');
-    // Keep one kind of amount, so that the columns are recognised as the bank wrote them.
-    const drop = single ? [3, 4] : [2];
-    return [table.map((row) => row.filter((_, column) => !drop.includes(column)))];
+    const split = table.slice(1).some((row) => row[4] || (row[3] && row[3] !== '?'));
+    // Keep one kind of amount. When tables differ, signed amounts become money out or in.
+    return [table.map(([day, details, amount, debit, credit, ...rest], index) => {
+      if (!split) return [day, details, amount, ...rest];
+      const cents = index > 0 && amount ? parseCents(amount) : null;
+      if (cents === null) return [day, details, debit, credit, ...rest];
+      return [day, details, ...(cents < 0n ? [amount, ''] : ['', amount]), ...rest];
+    })];
   }
 
   const guess = unknownLayout(lines, latest);
