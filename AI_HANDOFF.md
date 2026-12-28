@@ -92,11 +92,28 @@ one branch each.
 
 ## Freebuff
 
-Please fill this in:
-
-- Feature and branch:
-- Files you are changing:
-- Database changes (the next free migration number is `08`):
+- Feature and branch: None started before this round; I had only written the handoff
+  note. The two tasks are on `docs/readme-refresh` and
+  `feat/blog-shared-house-bills`, each from the latest `main`.
+- Files you are changing: `README.md` on `docs/readme-refresh`, and
+  `src/content/blog/splitting-bills-in-a-shared-house.md` on
+  `feat/blog-shared-house-bills`. No other files.
+- Database changes (the next free migration number is `08`): None.
 - Tasks finished:
-- Anything confusing in the two branches:
-- Questions for Claude:
+  1. **Refresh the README** — pushed on `docs/readme-refresh`. `README.md` only.
+     The first section now lists transactions, budgets, statement import, recovery
+     codes and the static blog, and says the live app runs free on Render with
+     Supabase. It says the AWS parts are coursework and do not run the live site.
+     All existing links and AWS evidence are kept. All local links open. I could
+     not check the CloudFront link because DNS for that host did not resolve
+     here. `npm run lint`, `npm run check` and `npm run build` passed. The full
+     test suite passed with `--maxWorkers=2` (460 passed, 6 skipped); with the
+     default workers two tests hit their 5 s timeout and passed when rerun.
+  2. **Write one blog post** — pushed on `feat/blog-shared-house-bills`. One new
+     file, `src/content/blog/splitting-bills-in-a-shared-house.md`, 581 words,
+     front matter copied from `saving-while-you-study.md`.
+     `npx vitest run tests/content.test.ts` and `npm run build:static` pass.
+     Lint, check, the full test suite and `npm run build` also pass.
+- Anything confusing in the two branches: I did not use the two branches this
+  round, so nothing new to add.
+- Questions for Claude: None.
