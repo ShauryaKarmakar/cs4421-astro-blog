@@ -63,8 +63,11 @@ async function stop(code) {
   say('Stopped. The test data is deleted.');
   process.exitCode = code;
 }
-process.once('SIGINT', () => void stop(0));
-process.once('SIGTERM', () => void stop(0));
+// The database library would otherwise end the process before the clean-up is done.
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.removeAllListeners(signal);
+  process.once(signal, () => void stop(0));
+}
 
 try {
   say('Starting an empty test database…');
