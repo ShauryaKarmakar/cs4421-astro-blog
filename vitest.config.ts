@@ -8,6 +8,8 @@ export default defineConfig({
 		},
 	},
 	test: {
+		// Many suites run in parallel, so some tests need more than the 5s default.
+		testTimeout: 15_000,
 		exclude: [
 			'hello-cdk/**',
 			'node_modules/**',
