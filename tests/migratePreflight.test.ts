@@ -24,6 +24,8 @@ const allTables = [
   'profiles',
   'transactions',
   'monthly_budgets',
+  'investments',
+  'investment_values',
   'monthly_category_budgets_legacy',
 ];
 
@@ -33,6 +35,8 @@ const allColumns: Record<string, string[]> = {
   profiles: ['user_id', 'currency', 'timezone'],
   transactions: ['user_id', 'type', 'amount', 'category', 'transaction_date'],
   monthly_budgets: ['user_id', 'budget_month', 'base_amount'],
+  investments: ['user_id', 'name', 'type'],
+  investment_values: ['investment_id', 'value_date', 'invested', 'value'],
   monthly_category_budgets_legacy: [
     'user_id',
     'category',
@@ -61,6 +65,7 @@ describe('migration checksums', () => {
       '04_migrate_to_overall_monthly_budgets.sql',
       '05_add_recovery_code.sql',
       '06_add_bank_balance.sql',
+      '07_add_investments.sql',
     ]);
     expect(entries.every((entry) => /^[0-9a-f]{64}$/.test(entry.checksum))).toBe(
       true,

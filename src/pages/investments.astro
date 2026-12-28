@@ -1,0 +1,662 @@
+---
+import BaseHead from '@/components/BaseHead.astro';
+import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
+import { getAccountCurrency } from '@/lib/accountCurrency';
+import { currencyPrefix } from '@/lib/currencies';
+import { INVESTMENT_TYPES } from '@/lib/investments';
+
+const userId = Astro.locals.userId;
+if (!userId) return Astro.redirect('/login', 303);
+const currency = await getAccountCurrency(userId);
+const symbol = currencyPrefix(currency).trim();
+---
+
+<!doctype html>
+<html lang="en" class="workspace-page" data-currency={currency}>
+  <head>
+    <BaseHead title="Investments - UniBudget" description="Keep track of what your investments are worth." />
+  </head>
+  <body class="auth-page workspace-page investments-page">
+    <WorkspaceLayout activePage="investments">
+      <main class="workspace-content">
+        <header class="page-heading">
+          <h1>Investments</h1>
+          <div class="page-actions">
+            <a class="button-secondary" href="/investments/import">Import statement</a>
+            <button id="open-form" class="button-primary" type="button">Add investment</button>
+          </div>
+        </header>
+
+        <p id="page-status" class="message" role="status">Loading your investments…</p>
+        <button id="retry" class="button-secondary" type="button" hidden>Try again</button>
+
+        <section id="empty-state" class="panel empty-state" hidden>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 17 9 11l4 4 7.5-8M15 7h5.5v5.5" /></svg>
+          <h2>Nothing here yet</h2>
+          <p>Import a statement from your broker or pension, or add what you own yourself. Update the values now and then to see how they change.</p>
+        </section>
+
+        <div id="content" class="content" hidden>
+          <section class="panel summary" aria-labelledby="summary-title">
+            <h2 id="summary-title" class="sr-only">Summary</h2>
+            <dl class="figures">
+              <div><dt>Worth now</dt><dd id="total-value" class="big"></dd></div>
+              <div><dt>You put in</dt><dd id="total-invested"></dd></div>
+              <div><dt>Gain or loss</dt><dd id="total-gain"></dd></div>
+            </dl>
+
+            <div id="chart-block" hidden>
+              <p class="legend" aria-hidden="true"><span class="key value">Worth</span><span class="key invested">Put in</span></p>
+              <div id="chart" class="chart"><p id="chart-tip" class="chart-tip" hidden></p></div>
+              <details>
+                <summary>Show as a table</summary>
+                <div class="table-scroll">
+                  <table>
+                    <thead><tr><th scope="col">Date</th><th scope="col">Put in</th><th scope="col">Worth</th></tr></thead>
+                    <tbody id="timeline-rows"></tbody>
+                  </table>
+                </div>
+              </details>
+            </div>
+            <p id="chart-hint" class="muted">Update a value on another day and a chart appears here.</p>
+          </section>
+
+          <section class="panel" aria-labelledby="holdings-title">
+            <h2 id="holdings-title">What you own</h2>
+            <ul id="holdings" class="holdings"></ul>
+          </section>
+
+          <section id="types-panel" class="panel" aria-labelledby="types-title">
+            <h2 id="types-title">By type</h2>
+            <ul id="types" class="types"></ul>
+          </section>
+        </div>
+
+        <p class="muted small">Values are the ones you enter or import. UniBudget does not look up prices or give investment advice, and this page does not change your transactions or budgets.</p>
+
+        <dialog id="investment-dialog" aria-labelledby="form-title">
+          <form id="investment-form">
+            <header class="dialog-heading">
+              <h2 id="form-title">Add investment</h2>
+              <button id="close-form" class="icon-button" type="button" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+            </header>
+            <div class="field">
+              <label for="investment-name">Name</label>
+              <input id="investment-name" name="name" type="text" maxlength="100" placeholder="For example, World index fund" required />
+            </div>
+            <div class="field-pair">
+              <div class="field">
+                <label for="investment-value">Worth now <span class="optional">({currency})</span></label>
+                <div class="amount-input" style={`--symbol-length: ${symbol.length}`}>
+                  <span aria-hidden="true">{symbol}</span>
+                  <input id="investment-value" name="value" type="number" min="0" max="9999999999.99" step="0.01" inputmode="decimal" placeholder="0.00" required />
+                </div>
+              </div>
+              <div class="field">
+                <label for="investment-invested">Put in so far <span class="optional">({currency})</span></label>
+                <div class="amount-input" style={`--symbol-length: ${symbol.length}`}>
+                  <span aria-hidden="true">{symbol}</span>
+                  <input id="investment-invested" name="invested" type="number" min="0" max="9999999999.99" step="0.01" inputmode="decimal" placeholder="0.00" required />
+                </div>
+              </div>
+            </div>
+            <div class="field-pair">
+              <div class="field">
+                <label for="investment-type">Type</label>
+                <select id="investment-type" name="type" required>
+                  {INVESTMENT_TYPES.map((type) => <option value={type}>{type}</option>)}
+                </select>
+              </div>
+              <div class="field">
+                <label for="investment-date">Date of this value</label>
+                <input id="investment-date" name="date" type="date" required />
+              </div>
+            </div>
+            <details id="history" hidden>
+              <summary>Earlier values</summary>
+              <ul id="history-rows" class="history"></ul>
+            </details>
+            <p id="form-status" class="message" role="status"></p>
+            <footer class="dialog-actions">
+              <button id="delete" class="button-danger" type="button" hidden>Delete</button>
+              <button id="cancel" class="button-secondary" type="button">Cancel</button>
+              <button id="save" class="button-primary" type="submit">Save</button>
+            </footer>
+          </form>
+        </dialog>
+      </main>
+    </WorkspaceLayout>
+
+    <script>
+      import { formatCurrencyAmount, formatCurrencyCents } from '../lib/currencyFormatting';
+      import { amountInCents } from '../lib/financialCalculations';
+      import { gainOf, summariseInvestments, valueOverTime, type Investment } from '../lib/investments';
+      import { drawChart } from '../lib/lineChart';
+      import { messageOf, requestJson, showDate, today } from '../lib/requestJson';
+      import { showToast } from '../lib/toast';
+
+      const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+      const dialog = element<HTMLDialogElement>('investment-dialog');
+      const form = element<HTMLFormElement>('investment-form');
+      const formStatus = element('form-status');
+      const pageStatus = element('page-status');
+      const save = element<HTMLButtonElement>('save');
+      const remove = element<HTMLButtonElement>('delete');
+      const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement;
+
+      let investments: Investment[] = [];
+      let editing: Investment | null = null;
+      let clearChart: (() => void) | undefined;
+
+      const money = (cents: bigint) => formatCurrencyCents(cents);
+      const make = (tag: string, className: string, ...content: (Node | string)[]) => {
+        const node = document.createElement(tag);
+        node.className = className;
+        node.append(...content);
+        return node;
+      };
+
+      /** A sign as well as a colour, so the meaning never depends on colour alone. */
+      function gainText(investedCents: bigint, valueCents: bigint): HTMLElement {
+        const { cents, percent } = gainOf(investedCents, valueCents);
+        const sign = cents > 0n ? '+' : cents < 0n ? '−' : '';
+        const size = cents < 0n ? -cents : cents;
+        const className = cents > 0n ? 'gain up' : cents < 0n ? 'gain down' : 'gain';
+        return make('span', className, `${sign}${money(size)}${percent === null ? '' : ` (${sign}${percent}%)`}`);
+      }
+
+      function render(): void {
+        const any = investments.length > 0;
+        element('empty-state').hidden = any;
+        element('content').hidden = !any;
+        if (!any) return;
+
+        const { investedCents, valueCents, byType } = summariseInvestments(investments);
+        element('total-value').textContent = money(valueCents);
+        element('total-invested').textContent = money(investedCents);
+        element('total-gain').replaceChildren(gainText(investedCents, valueCents));
+
+        element('holdings').replaceChildren(
+          ...investments.map((item) => {
+            const latest = item.history[item.history.length - 1];
+            const button = make('button', 'holding',
+              make('span', 'name', item.name),
+              make('span', 'amount money', formatCurrencyAmount(latest.value)),
+              make('span', 'detail', `${item.type}, ${showDate(latest.date)}`),
+              gainText(amountInCents(latest.invested), amountInCents(latest.value)),
+            ) as HTMLButtonElement;
+            button.type = 'button';
+            button.dataset.id = item.id;
+            return make('li', '', button);
+          }),
+        );
+
+        element('types-panel').hidden = byType.length < 2;
+        element('types').replaceChildren(
+          ...byType.map(({ type, cents }) => {
+            const share = valueCents === 0n ? 0 : Number((cents * 1000n) / valueCents) / 10;
+            const bar = make('span', 'bar');
+            bar.style.setProperty('--share', `${share}%`);
+            return make('li', '', make('span', '', type), make('span', 'money', `${money(cents)} (${Math.round(share)}%)`), bar);
+          }),
+        );
+        renderChart();
+      }
+
+      function renderChart(): void {
+        clearChart?.();
+        clearChart = undefined;
+        const points = valueOverTime(investments);
+        element('chart-block').hidden = points.length < 2;
+        element('chart-hint').hidden = points.length > 1;
+        if (points.length < 2) return;
+        clearChart = drawChart(element('chart'), element('chart-tip'), points, { money, date: showDate });
+        element('timeline-rows').replaceChildren(
+          ...[...points].reverse().map((point) =>
+            make('tr', '', make('td', '', showDate(point.date)), make('td', 'money', money(point.investedCents)), make('td', 'money', money(point.valueCents)))),
+        );
+      }
+
+      function renderHistory(): void {
+        const entries = editing?.history ?? [];
+        element('history').hidden = entries.length < 2;
+        element('history-rows').replaceChildren(
+          ...[...entries].reverse().map(({ date, value, invested }) => {
+            const button = make('button', 'button-quiet', 'Remove') as HTMLButtonElement;
+            button.type = 'button';
+            button.dataset.date = date;
+            button.setAttribute('aria-label', `Remove the value from ${showDate(date)}`);
+            return make('li', '', make('span', '', showDate(date)),
+              make('span', 'money', `${formatCurrencyAmount(value)}, put in ${formatCurrencyAmount(invested)}`), button);
+          }),
+        );
+      }
+
+      function openForm(item: Investment | null): void {
+        editing = item;
+        form.reset();
+        formStatus.textContent = '';
+        remove.hidden = !item;
+        remove.textContent = 'Delete';
+        element('form-title').textContent = item ? 'Update investment' : 'Add investment';
+        const latest = item?.history[item.history.length - 1];
+        field('date').value = today();
+        if (item && latest) {
+          field('name').value = item.name;
+          field('type').value = item.type;
+          field('value').value = latest.value;
+          field('invested').value = latest.invested;
+        }
+        element<HTMLDetailsElement>('history').open = false;
+        renderHistory();
+        dialog.showModal();
+        field(item ? 'value' : 'name').focus();
+      }
+
+      async function load(): Promise<void> {
+        element('retry').hidden = true;
+        try {
+          investments = (await requestJson<{ investments: Investment[] }>('/api/investments')).investments;
+          pageStatus.textContent = '';
+          render();
+        } catch (error) {
+          pageStatus.textContent = messageOf(error);
+          element('retry').hidden = false;
+        }
+      }
+
+      /** Runs a change with the buttons off, then shows the new figures. */
+      async function change(action: () => Promise<unknown>, message: string, close = true): Promise<void> {
+        save.disabled = true;
+        remove.disabled = true;
+        formStatus.className = 'message';
+        try {
+          await action();
+          await load();
+          if (close) dialog.close();
+          showToast(message);
+        } catch (error) {
+          formStatus.className = 'message error';
+          formStatus.textContent = messageOf(error);
+        } finally {
+          save.disabled = false;
+          remove.disabled = false;
+        }
+      }
+
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const body = Object.fromEntries(['name', 'type', 'value', 'invested', 'date'].map((name) => [name, field(name).value]));
+        // Browsers allow "5." and "05", which the server does not.
+        for (const name of ['value', 'invested']) body[name] = Number(body[name]).toFixed(2);
+        const url = editing ? `/api/investments/${editing.id}` : '/api/investments';
+        void change(() => requestJson(url, editing ? 'PUT' : 'POST', body), editing ? 'Investment updated' : 'Investment added');
+      });
+      remove.addEventListener('click', () => {
+        if (!editing) return;
+        if (remove.textContent === 'Delete') {
+          remove.textContent = 'Delete for good?';
+          return;
+        }
+        const { id } = editing;
+        void change(() => requestJson(`/api/investments/${id}`, 'DELETE'), 'Investment deleted');
+      });
+      element('history-rows').addEventListener('click', async (event) => {
+        const date = (event.target as HTMLElement).closest('button')?.dataset.date;
+        if (!date || !editing) return;
+        const { id } = editing;
+        await change(() => requestJson(`/api/investments/${id}?date=${date}`, 'DELETE'), 'Value removed', false);
+        editing = investments.find((item) => item.id === id) ?? editing;
+        renderHistory();
+      });
+      element('holdings').addEventListener('click', (event) => {
+        const id = (event.target as HTMLElement).closest('button')?.dataset.id;
+        const item = investments.find((entry) => entry.id === id);
+        if (item) openForm(item);
+      });
+      element('open-form').addEventListener('click', () => openForm(null));
+      element('retry').addEventListener('click', () => void load());
+      for (const id of ['close-form', 'cancel']) element(id).addEventListener('click', () => dialog.close());
+      dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) dialog.close();
+      });
+      let width = window.innerWidth;
+      window.addEventListener('resize', () => {
+        if (window.innerWidth === width || investments.length === 0) return;
+        width = window.innerWidth;
+        renderChart();
+      });
+
+      field('date').setAttribute('max', today());
+      void load();
+    </script>
+  </body>
+</html>
+
+<style>
+  main.workspace-content,
+  .content {
+    display: grid;
+    align-content: start;
+    gap: 16px;
+  }
+
+  .content {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  .page-heading {
+    margin-bottom: 8px;
+  }
+
+  #page-status:empty {
+    display: none;
+  }
+
+  #retry {
+    justify-self: start;
+  }
+
+  .summary {
+    grid-column: 1 / -1;
+  }
+
+  /* The last panel fills the row when there is no split by type. */
+  .content > .panel:has(+ #types-panel[hidden]) {
+    grid-column: 1 / -1;
+  }
+
+  .figures {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    margin: 0;
+    gap: 16px 44px;
+  }
+
+  .figures dt {
+    color: var(--color-text-secondary);
+    font-size: 0.9375rem;
+  }
+
+  .figures dd {
+    margin: 2px 0 0;
+    font-size: 1.25rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+
+  .figures .big {
+    font-size: 2.25rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+
+  .investments-page :global(.gain) {
+    color: var(--color-text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .investments-page :global(.gain.up) {
+    color: var(--color-success);
+  }
+
+  .investments-page :global(.gain.down) {
+    color: var(--color-danger);
+  }
+
+  #chart-block,
+  #chart-hint {
+    margin-top: 22px;
+  }
+
+  .legend {
+    display: flex;
+    gap: 18px;
+    margin-bottom: 8px;
+  }
+
+  .investments-page :global(.key) {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
+  }
+
+  .investments-page :global(.key::before) {
+    width: 14px;
+    height: 3px;
+    border-radius: 2px;
+    background: #3987e5;
+    content: '';
+  }
+
+  .investments-page :global(.key.invested::before) {
+    background: #c98500;
+  }
+
+  .chart {
+    position: relative;
+    touch-action: pan-y;
+  }
+
+  .chart :global(svg) {
+    display: block;
+    width: 100%;
+    overflow: visible;
+  }
+
+  .chart :global(.grid) {
+    stroke: var(--color-border);
+  }
+
+  .chart :global(.cross) {
+    stroke: var(--color-text-muted);
+  }
+
+  .chart :global(.tick) {
+    fill: var(--color-text-secondary);
+    paint-order: stroke;
+    stroke: var(--color-surface);
+    stroke-width: 4px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .chart :global(.line) {
+    fill: none;
+    stroke: #3987e5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+  }
+
+  .chart :global(.line.invested) {
+    stroke: #c98500;
+  }
+
+  .chart :global(.dot) {
+    fill: #3987e5;
+    stroke: var(--color-surface);
+    stroke-width: 2;
+  }
+
+  .chart :global(.dot.invested) {
+    fill: #c98500;
+  }
+
+  .chart-tip {
+    position: absolute;
+    top: 0;
+    display: grid;
+    gap: 2px;
+    padding: 8px 12px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 10px;
+    background: var(--color-surface-raised);
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .chart-tip :global(strong) {
+    color: var(--color-text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  summary {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    color: var(--color-accent-text);
+    cursor: pointer;
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+
+  .table-scroll {
+    max-height: 260px;
+    overflow: auto;
+  }
+
+  table {
+    width: 100%;
+    max-width: 460px;
+    border-collapse: collapse;
+    text-align: left;
+  }
+
+  th,
+  #timeline-rows :global(td) {
+    padding: 8px 14px 8px 0;
+    border-bottom: 1px solid var(--color-border);
+    color: var(--color-text-secondary);
+    font-size: 0.9375rem;
+  }
+
+  .holdings,
+  .types,
+  .history {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .holdings {
+    margin-top: 6px;
+  }
+
+  .holdings :global(li + li) {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .holdings :global(.holding) {
+    display: grid;
+    width: 100%;
+    padding: 12px 0;
+    border: 0;
+    background: none;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.9375rem;
+    gap: 2px 14px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    text-align: left;
+  }
+
+  .holdings :global(:is(.name, .amount)) {
+    color: var(--color-text-primary);
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  .holdings :global(.name) {
+    overflow-wrap: anywhere;
+  }
+
+  .holdings :global(:is(.amount, .gain)) {
+    text-align: right;
+  }
+
+  @media (hover: hover) {
+    .holdings :global(.holding:hover .name) {
+      color: var(--color-accent-text);
+    }
+  }
+
+  .types {
+    margin-top: 14px;
+    gap: 16px;
+  }
+
+  .types :global(li) {
+    display: grid;
+    gap: 7px 12px;
+    font-size: 0.9375rem;
+    grid-template-columns: 1fr auto;
+  }
+
+  .types :global(.money) {
+    color: var(--color-text-secondary);
+  }
+
+  .types :global(.bar) {
+    height: 8px;
+    border-radius: 4px;
+    background: linear-gradient(#3987e5, #3987e5) 0 / var(--share) 100% no-repeat var(--color-surface-input);
+    grid-column: 1 / -1;
+  }
+
+  .history :global(li) {
+    display: grid;
+    align-items: center;
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
+    gap: 10px;
+    grid-template-columns: 1fr auto auto;
+  }
+
+  .small {
+    font-size: 0.875rem;
+  }
+
+  @media (max-width: 960px) {
+    .content {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 720px) {
+    .page-actions {
+      display: grid;
+      width: 100%;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .page-actions > * {
+      padding: 0 8px;
+    }
+
+    .figures {
+      gap: 14px 28px;
+    }
+
+    .figures > :first-child {
+      width: 100%;
+    }
+
+    .figures .big {
+      font-size: 2rem;
+    }
+  }
+</style>

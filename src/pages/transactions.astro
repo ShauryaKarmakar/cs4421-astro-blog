@@ -876,66 +876,6 @@ const symbol = currencyPrefix(currency).trim();
     justify-content: flex-end;
   }
 
-  dialog {
-    width: 100%;
-    max-width: 480px;
-    max-height: calc(100dvh - 32px);
-    margin: auto;
-    padding: 0;
-    border: 1px solid var(--color-border-strong);
-    border-radius: 20px;
-    background: var(--color-surface);
-    color: var(--color-text-primary);
-  }
-
-  dialog::backdrop {
-    background: rgba(4, 7, 12, 0.7);
-  }
-
-  dialog form {
-    display: grid;
-    gap: 16px;
-    padding: 20px 24px 24px;
-  }
-
-  .dialog-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .dialog-heading .icon-button {
-    margin-right: -10px;
-  }
-
-  .auth-page .amount-input.large :is(input, span) {
-    font-size: 1.375rem;
-    font-weight: 600;
-  }
-
-  .auth-page .amount-input.large input {
-    height: 56px;
-  }
-
-  .field-pair {
-    display: grid;
-    gap: 14px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .dialog-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-    margin-top: 4px;
-  }
-
-  .dialog-actions .button-danger {
-    margin-right: auto;
-    margin-left: -12px;
-    padding: 0 12px;
-  }
-
   @media (max-width: 720px) {
     .page-actions {
       display: grid;
@@ -1029,31 +969,6 @@ const symbol = currencyPrefix(currency).trim();
       display: none;
     }
 
-    /* The form slides up from the bottom, within reach of a thumb. */
-    dialog {
-      max-width: none;
-      margin: auto 0 0;
-      border-width: 1px 0 0;
-      border-radius: 20px 20px 0 0;
-    }
-
-    dialog[open] {
-      animation: sheet-in 200ms ease-out;
-    }
-
-    dialog form {
-      padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
-    }
-
-    .dialog-actions .button-primary {
-      flex: 1;
-    }
   }
 
-  @keyframes sheet-in {
-    from {
-      transform: translateY(40px);
-      opacity: 0;
-    }
-  }
 </style>
