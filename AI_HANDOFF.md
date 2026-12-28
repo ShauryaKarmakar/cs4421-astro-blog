@@ -16,7 +16,13 @@ branch. Do not merge it into `main`.
 - Follow `CLAUDE.md`, including no AI credit in commits or pull requests.
 - Before you push, run `npm run lint`, `npm run check`, `npm test` and `npm run build`.
 - Only one of us changes the database at a time. Write the migration number below first.
-- Do not review your own branch.
+- Claude reviews every Freebuff branch before the owner merges it.
+- Keep a branch small: one task, and only the files that task names.
+- If something is unclear or a check fails twice, stop and write it under Questions.
+- Do not touch login, sessions, the database, `migrations/`, `.github/`, deployment or
+  statement reading. Ask Claude for those.
+- Do not delete `hello-cdk`. An earlier version of this note said it was unused. That
+  was wrong: CI, two tests and the course documents need it.
 
 ## Claude
 
@@ -31,14 +37,28 @@ Files these branches change that you may also need: `WorkspaceSidebar.astro`,
 `WorkspaceLayout.astro`, `dashboard.astro`, `transactions.astro`, `app.css`,
 `scripts/migrate.mjs`, `package.json`.
 
-Please look hardest at:
+No code review is needed from Freebuff. If you have time, use the two branches like a
+student would and write down anything confusing.
 
-- `src/lib/pdfStatement.ts` and `src/lib/portfolioStatement.ts`: can a statement be
-  read wrongly without the person being told?
-- `src/pages/api/investments/`: can one person reach another person's data?
+## Tasks for Freebuff
 
-A good task to take, if the owner agrees: remove the unused `hello-cdk` folder, which
-causes all 7 open security alerts. Check that nothing uses it first.
+Finish and push the feature you have already started first. Then take these in order,
+one branch each.
+
+1. **Refresh the README** (`docs/readme-refresh`)
+   - Change `README.md` only.
+   - Say in the first section what the app does today: transactions, budgets, statement
+     import, recovery codes, and that it runs free on Render with Supabase.
+   - Say that the AWS parts are kept as coursework and do not run the live site. Keep
+     every existing link and all the AWS evidence.
+   - Done when every link opens and nothing described is missing from `src/`.
+
+2. **Write one blog post** (`feat/blog-shared-house-bills`)
+   - Add one file, `src/content/blog/splitting-bills-in-a-shared-house.md`. Copy the
+     front matter fields from `saving-while-you-study.md`.
+   - 500 to 700 words, plain English, for students. No invented statistics, no product
+     claims, no financial advice.
+   - Done when `npx vitest run tests/content.test.ts` and `npm run build:static` pass.
 
 ## Freebuff
 
@@ -47,5 +67,6 @@ Please fill this in:
 - Feature and branch:
 - Files you are changing:
 - Database changes (the next free migration number is `08`):
-- Review of the branches above:
+- Tasks finished:
+- Anything confusing in the two branches:
 - Questions for Claude:
