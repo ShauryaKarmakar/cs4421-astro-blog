@@ -1,8 +1,10 @@
 ---
 import BaseHead from '@/components/BaseHead.astro';
+import StatementPassword from '@/components/StatementPassword.astro';
 import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
 import { getAccountCurrency } from '@/lib/accountCurrency';
 import { BANK_GUIDES } from '@/lib/bankGuides';
+import '@/styles/import.css';
 
 const userId = Astro.locals.userId;
 if (!userId) return Astro.redirect('/login', 303);
@@ -37,12 +39,13 @@ const currency = await getAccountCurrency(userId);
             <h2 id="upload-title">Upload your statement</h2>
             <p id="from-date" class="muted" hidden></p>
             <label id="drop-zone" class="drop-zone">
-              <input id="statement-file" class="sr-only" type="file" accept=".csv,.txt,.tsv,.xlsx,.ofx,.qfx,.xls,text/csv" disabled />
+              <input id="statement-file" class="sr-only" type="file" accept=".pdf,.csv,.txt,.tsv,.xlsx,.ofx,.qfx,.xls,application/pdf,text/csv" disabled />
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" /></svg>
               <span id="file-label" class="button-primary">Loading…</span>
-              <span class="drop-hint">CSV, Excel or OFX file</span>
+              <span class="drop-hint">PDF, CSV, Excel or OFX file</span>
             </label>
             <p id="file-error" class="message error" role="alert"></p>
+            <StatementPassword />
             <button id="switch-currency" class="button-secondary" type="button" hidden></button>
             <p class="privacy">
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 2.9 8.2 7 10 4.1-1.8 7-5.5 7-10V6zM9 12l2.2 2.2L15.5 10" /></svg>
@@ -172,8 +175,9 @@ const currency = await getAccountCurrency(userId);
       } from '../../lib/bankStatement';
       import { categoryOptions } from '../../lib/categories';
       import { formatCurrencyAmount, pageCurrency } from '../../lib/currencyFormatting';
+      import { messageOf, requestJson as api, showDate, today } from '../../lib/requestJson';
       import { takeSharedFile } from '../../lib/sharedFile';
-      import { readStatementFile } from '../../lib/statementFile';
+      import { openStatement } from '../../lib/openStatement';
 
       interface SavedTransaction {
         type: 'income' | 'expense';
@@ -202,7 +206,6 @@ const currency = await getAccountCurrency(userId);
         all: { label: 'All', help: '' },
       };
 
-      const MAX_FILE_BYTES = 2_000_000;
       const MAX_LINES = 2_000;
       const BATCH = 500;
 
@@ -255,39 +258,9 @@ const currency = await getAccountCurrency(userId);
       const swapDates = element<HTMLButtonElement>('swap-dates');
       const bank = element<HTMLSelectElement>('bank');
 
-      async function api<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
-        let response: Response;
-        try {
-          response = await fetch(url, {
-            method,
-            credentials: 'same-origin',
-            headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-            ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-          });
-        } catch {
-          throw new Error('Unable to reach the server. Check your connection and try again.');
-        }
-        if (response.status === 401) {
-          window.location.assign('/login');
-          throw new Error('Your session has ended. Please log in again.');
-        }
-        const result = (await response.json().catch(() => ({}))) as T & { error?: string };
-        if (!response.ok) throw new Error(result.error ?? 'Something went wrong. Please try again.');
-        return result;
-      }
-
-      const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'Something went wrong.');
       const count = (amount: number, word = 'transaction') => `${amount} ${word}${amount === 1 ? '' : 's'}`;
       const signed = (amount: string) =>
         `${amount.startsWith('-') ? '−' : ''}${formatCurrencyAmount(amount.replace('-', ''))}`;
-      const showDate = (date: string) =>
-        new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-          .format(new Date(`${date}T00:00:00Z`));
-
-      function today(): string {
-        const now = new Date();
-        return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
-      }
 
       function showBalance(balance: Balance | null): void {
         savedBalance = balance;
@@ -349,7 +322,11 @@ const currency = await getAccountCurrency(userId);
         const { skipped } = statement;
         const duplicates = rows.filter((row) => row.duplicate).length;
         const transfers = rows.filter((row) => row.transfer && !row.duplicate).length;
+        const isPdf = /\.pdf$/i.test(fileName);
         const notes = [
+          isPdf && statement.balanceGaps === 0 && 'The amounts add up to the balances printed on the statement.',
+          isPdf && statement.balanceGaps && 'The amounts do not add up to the balances printed on the statement. A line may be missing or read wrongly, so compare them before adding.',
+          isPdf && statement.balanceGaps === null && 'PDFs are harder to read than CSV files. Compare a few lines with your statement before adding.',
           duplicates && `${count(duplicates)} already in UniBudget, so not ticked.`,
           transfers && `${count(transfers, 'transfer')} between your own accounts, so not ticked.`,
           skipped.notCompleted && `${count(skipped.notCompleted, 'line')} left out: pending or cancelled.`,
@@ -437,16 +414,17 @@ const currency = await getAccountCurrency(userId);
         fileError.textContent = '';
         importStatus.textContent = '';
         try {
-          if (file.size > MAX_FILE_BYTES) {
-            throw new StatementError('This file is too large. Download a shorter date range and try again.');
-          }
-          tables = await readStatementFile(new Uint8Array(await file.arrayBuffer()));
+          fileLabel.textContent = 'Reading…';
+          const opened = await openStatement(file, 'bank', fileError);
+          if (!opened) return;
+          tables = opened;
           options = { currency: pageCurrency() };
           fileName = file.name;
           await loadSaved();
           readFile();
         } catch (error) {
           fileInput.value = '';
+          fileLabel.textContent = 'Choose file';
           fileError.textContent = messageOf(error);
         }
       }
@@ -799,80 +777,6 @@ const currency = await getAccountCurrency(userId);
 </html>
 
 <style>
-  main.workspace-content {
-    display: grid;
-    align-content: start;
-    gap: 16px;
-  }
-
-  .page-heading {
-    align-items: flex-end;
-    margin-bottom: 8px;
-  }
-
-  .back-link {
-    display: inline-flex;
-    min-height: 32px;
-    align-items: center;
-    gap: 2px;
-    margin-left: -5px;
-    font-size: 0.9375rem;
-    font-weight: 600;
-    text-decoration: none;
-  }
-
-  .steps {
-    display: flex;
-    margin: 0;
-    padding: 0 0 4px;
-    counter-reset: step;
-    gap: 22px;
-    list-style: none;
-  }
-
-  .steps li {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--color-text-muted);
-    counter-increment: step;
-    font-size: 0.9375rem;
-    font-weight: 600;
-  }
-
-  .steps li::before {
-    display: grid;
-    width: 26px;
-    height: 26px;
-    place-items: center;
-    border-radius: 50%;
-    background: var(--color-surface-raised);
-    content: counter(step);
-    font-size: 0.8125rem;
-  }
-
-  .steps li[aria-current] {
-    color: var(--color-text-primary);
-  }
-
-  .steps li[aria-current]::before {
-    background: var(--color-accent);
-    color: #fff;
-  }
-
-  .steps li[data-done]::before {
-    background: rgba(62, 207, 142, 0.16);
-    color: var(--color-success);
-    content: '✓';
-  }
-
-  .choose {
-    display: grid;
-    align-items: start;
-    gap: 16px;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  }
-
   .choose > .panel,
   #review,
   #mapper,
@@ -882,53 +786,6 @@ const currency = await getAccountCurrency(userId);
     gap: 14px;
   }
 
-  h2 {
-    outline: none !important;
-  }
-
-  .drop-zone {
-    display: grid;
-    justify-items: center;
-    gap: 12px;
-    padding: 34px 16px 28px;
-    border: 1.5px dashed var(--color-border-strong);
-    border-radius: 14px;
-    background: var(--color-surface-input);
-    cursor: pointer;
-  }
-
-  .drop-zone:hover,
-  .drop-zone.over {
-    border-color: var(--color-accent);
-  }
-
-  .drop-zone:has(:focus-visible) {
-    outline: 2px solid var(--color-focus-ring);
-    outline-offset: 3px;
-  }
-
-  .drop-zone .icon {
-    width: 32px;
-    height: 32px;
-    color: var(--color-accent-text);
-  }
-
-  .drop-hint {
-    color: var(--color-text-secondary);
-    font-size: 0.875rem;
-  }
-
-  .auth-page .privacy {
-    display: flex;
-    gap: 10px;
-    color: var(--color-text-secondary);
-    font-size: 0.875rem;
-  }
-
-  .privacy .icon {
-    color: var(--color-success);
-  }
-
   #switch-currency,
   #fix-columns {
     justify-self: start;
@@ -936,27 +793,6 @@ const currency = await getAccountCurrency(userId);
 
   #fix-columns {
     margin-left: -12px;
-  }
-
-  .guide {
-    display: grid;
-    margin: 0;
-    padding-left: 22px;
-    gap: 8px;
-    color: var(--color-text-secondary);
-    font-size: 0.9375rem;
-  }
-
-  .guide li::marker {
-    color: var(--color-text-primary);
-    font-weight: 600;
-  }
-
-  .notes {
-    margin: 0;
-    padding-left: 20px;
-    color: var(--color-text-secondary);
-    font-size: 0.9375rem;
   }
 
   .notes:empty,
@@ -1007,12 +843,6 @@ const currency = await getAccountCurrency(userId);
   .mapper-form .message,
   .mapper-form .form-actions {
     grid-column: 1 / -1;
-  }
-
-  .form-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
   }
 
   th {
@@ -1094,56 +924,6 @@ const currency = await getAccountCurrency(userId);
     cursor: pointer;
   }
 
-  /* Stays in view, so a long list never hides the button that finishes the job. */
-  .action-bar {
-    position: sticky;
-    z-index: 5;
-    bottom: 0;
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 16px;
-    margin: 0 -24px -24px;
-    padding: 14px 24px;
-    border-top: 1px solid var(--color-border);
-    border-radius: 0 0 var(--radius-panel) var(--radius-panel);
-    background: var(--color-surface);
-  }
-
-  .action-bar .message {
-    flex: 1;
-  }
-
-  .done {
-    display: grid;
-    justify-items: center;
-    gap: 8px;
-    padding: 44px 24px;
-    text-align: center;
-  }
-
-  .done > .icon {
-    width: 56px;
-    height: 56px;
-    margin-bottom: 8px;
-    padding: 13px;
-    border-radius: 50%;
-    background: rgba(62, 207, 142, 0.16);
-    color: var(--color-success);
-  }
-
-  .done h2 {
-    font-size: 1.375rem;
-  }
-
-  .done .muted {
-    max-width: 48ch;
-  }
-
-  .done .form-actions {
-    margin-top: 14px;
-  }
-
   .balance-form {
     display: flex;
     flex-wrap: wrap;
@@ -1154,12 +934,6 @@ const currency = await getAccountCurrency(userId);
   .balance-form .field {
     max-width: 240px;
     flex: 1 1 170px;
-  }
-
-  @media (max-width: 960px) {
-    .choose {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
 
   @media (max-width: 720px) {
@@ -1234,22 +1008,6 @@ const currency = await getAccountCurrency(userId);
       grid-column: 2 / 4;
       grid-row: 3;
       margin-top: 8px;
-    }
-
-    .action-bar {
-      bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom));
-      display: grid;
-      gap: 8px;
-      margin: 0 -16px -18px;
-      padding: 12px 16px;
-    }
-
-    .form-actions {
-      width: 100%;
-    }
-
-    .form-actions > * {
-      flex: 1 1 auto;
     }
 
     .balance-form .field {

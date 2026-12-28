@@ -127,7 +127,6 @@ describe('readStatement', () => {
   it.each([
     ['', /empty/],
     ['hello\nworld', /a date and an amount/],
-    ['%PDF-1.7 abc', /PDF/],
     ['Date,Description,Amount', /no transactions/],
     ['Date,Description,Amount (GBP)\n01/12/2026,A,-1.00', /GBP/],
     ['Date,Description,Amount\n01/12/2026,A,-£1.00', /GBP/],

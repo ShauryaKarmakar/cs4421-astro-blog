@@ -1,5 +1,5 @@
 {
-  "name": "my-astro-blog",
+  "name": "unibudget",
   "type": "module",
   "version": "0.0.1",
   "engines": {
@@ -36,6 +36,7 @@
     "@types/pg": "^8.23.1",
     "eslint": "^10.16.0",
     "eslint-plugin-astro": "^3.2.3",
+    "pdfjs-dist": "^6.5.438",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.74.0",
     "vitest": "^5.1.2"
