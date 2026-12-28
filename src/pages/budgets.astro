@@ -4,10 +4,14 @@ import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
 import { getCalendarDateInTimeZone, isValidTimeZone } from '@/lib/financialCalculations';
 import { pool } from '@/lib/db';
 import { isValidBudgetMonth } from '@/lib/budgetCalculations';
-import { APP_CURRENCY } from '@/lib/currencyFormatting';
+import { getAccountCurrency } from '@/lib/accountCurrency';
+import { currencyPrefix } from '@/lib/currencies';
 
 const userId = Astro.locals.userId;
 if (!userId) return Astro.redirect('/login', 303);
+
+const currency = await getAccountCurrency(userId);
+const symbol = currencyPrefix(currency).trim();
 
 const profileResult = await pool.query<{ timezone: string | null }>(
   `SELECT timezone
@@ -57,7 +61,7 @@ const displayMonth = new Intl.DateTimeFormat('en', {
 ---
 
 <!doctype html>
-<html lang="en" class="workspace-page">
+<html lang="en" class="workspace-page" data-currency={currency}>
   <head>
     <BaseHead title="Monthly budget - UniBudget" description="Manage your monthly spending budget and rollover." />
   </head>
@@ -129,11 +133,12 @@ const displayMonth = new Intl.DateTimeFormat('en', {
             <form id="budget-form" class="budget-form" hidden>
               <div class="budget-fields">
                 <div class="field-group">
-                  <label for="budget-amount">Monthly budget <span>{APP_CURRENCY}</span></label>
+                  <label for="budget-amount">Monthly budget <span>{currency}</span></label>
                   <div class="amount-input">
-                    <span aria-hidden="true">€</span>
+                    <span aria-hidden="true">{symbol}</span>
                     <input
                       id="budget-amount"
+                      style={`padding-left: calc(20px + ${symbol.length} * 0.7em)`}
                       name="amount"
                       type="number"
                       min="0.01"

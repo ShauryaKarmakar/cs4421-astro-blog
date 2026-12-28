@@ -1,6 +1,8 @@
 ---
 import BaseHead from '@/components/BaseHead.astro';
+import CurrencySelect from '@/components/CurrencySelect.astro';
 import RecoveryCodeBox from '@/components/RecoveryCodeBox.astro';
+import { APP_CURRENCY } from '@/lib/currencyFormatting';
 ---
 
 <!doctype html>
@@ -48,6 +50,10 @@ import RecoveryCodeBox from '@/components/RecoveryCodeBox.astro';
               required
             />
           </div>
+          <div class="form-group">
+            <label for="currency">Currency you use</label>
+            <CurrencySelect id="currency" selected={APP_CURRENCY} />
+          </div>
           <button class="auth-submit" type="submit">Create account</button>
           <p id="auth-error" class="auth-error" role="alert" aria-live="polite"></p>
         </form>
@@ -67,7 +73,14 @@ import RecoveryCodeBox from '@/components/RecoveryCodeBox.astro';
     </main>
 
     <script>
+      import { currencyForRegion } from '../lib/currencies';
       import { showRecoveryCode } from '../lib/recoveryCodeBox';
+
+      // Start from the currency of the country in the browser's language, such as en-IE.
+      const region = new Intl.Locale(navigator.language).region;
+      const guess = region && currencyForRegion(region);
+      const currencySelect = document.getElementById('currency') as HTMLSelectElement;
+      if (guess) currencySelect.value = guess;
 
       const start = document.getElementById('register-start') as HTMLDivElement;
       const form = document.getElementById('registerForm') as HTMLFormElement;
@@ -87,7 +100,7 @@ import RecoveryCodeBox from '@/components/RecoveryCodeBox.astro';
             headers: {
               'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ email, password }),
+            body: JSON.stringify({ email, password, currency: formData.get('currency') }),
           });
 
           if (response.ok) {

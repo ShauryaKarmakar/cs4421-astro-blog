@@ -1,0 +1,20 @@
+---
+import { CURRENCIES, currencyName } from '@/lib/currencies';
+
+interface Props {
+  id: string;
+  selected: string;
+}
+const { id, selected } = Astro.props;
+const options = CURRENCIES.map((code) => ({ code, name: currencyName(code) }))
+  .sort((a, b) => a.name.localeCompare(b.name));
+---
+
+<select id={id} name="currency" required>
+  {options.map(({ code, name }) => <option value={code} selected={code === selected}>{name} ({code})</option>)}
+</select>
+
+<style>
+  select { width: 100%; min-width: 0; height: 46px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-input); color: var(--color-text-primary); font: inherit; }
+  select:focus-visible { outline: 3px solid var(--color-focus-ring); outline-offset: 2px; }
+</style>

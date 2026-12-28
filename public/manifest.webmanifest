@@ -1,0 +1,37 @@
+{
+  "id": "/",
+  "name": "UniBudget",
+  "short_name": "UniBudget",
+  "description": "Student budgeting: track income, spending and what is left this month.",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Add a transaction", "url": "/transactions" },
+    { "name": "Import a bank statement", "url": "/transactions/import" }
+  ],
+  "share_target": {
+    "action": "/share-statement",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [
+        {
+          "name": "statement",
+          "accept": [
+            "text/csv", "text/comma-separated-values", "application/csv", "text/plain",
+            "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/x-ofx", ".csv", ".txt", ".tsv", ".xlsx", ".ofx", ".qfx"
+          ]
+        }
+      ]
+    }
+  }
+}

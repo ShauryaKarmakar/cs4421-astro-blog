@@ -233,6 +233,28 @@ describe('registration route password length bounds and connection starvation pr
   });
 });
 
+describe('registration currency', () => {
+  it('saves the currency the person chose', async () => {
+    const { calls } = setupRegistrationClient();
+    const response = await register(
+      context(register, JSON.stringify({ email: validEmail, password: validPassword, currency: 'GBP' })),
+    );
+    expect(response.status).toBe(201);
+    expect(calls).toContainEqual({
+      sql: expect.stringContaining('INSERT INTO profiles (user_id, currency, timezone)'),
+      values: [user.id, 'GBP', 'UTC'],
+    });
+  });
+
+  it('refuses one that does not exist', async () => {
+    const response = await register(
+      context(register, JSON.stringify({ email: validEmail, password: validPassword, currency: 'XXX' })),
+    );
+    expect(response.status).toBe(400);
+    expect(pool.connect).not.toHaveBeenCalled();
+  });
+});
+
 describe('authentication route valid requests', () => {
   it('registers a normalized email and preserves password hashing and session cookie behavior', async () => {
     const { committed, calls } = setupRegistrationClient();

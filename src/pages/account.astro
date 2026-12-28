@@ -1,7 +1,10 @@
 ---
 import BaseHead from '@/components/BaseHead.astro';
+import CurrencySelect from '@/components/CurrencySelect.astro';
+import InstallApp from '@/components/InstallApp.astro';
 import RecoveryCodeBox from '@/components/RecoveryCodeBox.astro';
 import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
+import { getAccountCurrency } from '@/lib/accountCurrency';
 import { pool } from '@/lib/db';
 
 const userId = Astro.locals.userId;
@@ -11,11 +14,12 @@ const result = await pool.query<{ has_code: boolean }>(
   'SELECT recovery_code_hash IS NOT NULL AS has_code FROM users WHERE id = $1',
   [userId],
 );
+const currency = await getAccountCurrency(userId);
 const hasCode = result.rows[0]?.has_code ?? false;
 ---
 
 <!doctype html>
-<html lang="en" class="workspace-page">
+<html lang="en" class="workspace-page" data-currency={currency}>
   <head>
     <BaseHead title="Account - UniBudget" description="Manage your UniBudget account." />
   </head>
@@ -48,6 +52,25 @@ const hasCode = result.rows[0]?.has_code ?? false;
             </form>
           </div>
           <RecoveryCodeBox heading="Your recovery code" continueHref="/dashboard" continueLabel="I have saved it" />
+        </section>
+
+        <section class="account-panel" aria-labelledby="currency-title">
+          <h2 id="currency-title">Currency</h2>
+          <p class="panel-intro">The currency your amounts are shown in. Changing it does not convert amounts you have already saved.</p>
+          <form id="currencyForm" class="auth-form">
+            <div class="form-group">
+              <label for="currency">Currency</label>
+              <CurrencySelect id="currency" selected={currency} />
+            </div>
+            <button class="auth-submit" type="submit">Save currency</button>
+            <p id="currency-error" class="auth-error" role="alert"></p>
+            <p id="currency-success" class="password-success" role="status"></p>
+          </form>
+        </section>
+
+        <section id="install" class="account-panel" aria-labelledby="install-title">
+          <h2 id="install-title">UniBudget on your home screen</h2>
+          <InstallApp />
         </section>
 
         <section class="account-panel" aria-labelledby="password-title">
@@ -104,6 +127,31 @@ const hasCode = result.rows[0]?.has_code ?? false;
           errorText.textContent = 'Unable to reach the server. Please try again.';
         } finally {
           submit.disabled = false;
+        }
+      });
+
+      const currencyForm = document.getElementById('currencyForm') as HTMLFormElement;
+      const currencyError = document.getElementById('currency-error') as HTMLParagraphElement;
+      const currencySuccess = document.getElementById('currency-success') as HTMLParagraphElement;
+      currencyForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        currencyError.textContent = '';
+        currencySuccess.textContent = '';
+        try {
+          const response = await fetch('/api/profile', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ currency: new FormData(currencyForm).get('currency') }),
+          });
+          if (response.status === 401) {
+            window.location.assign('/login');
+            return;
+          }
+          const result = (await response.json()) as { currency?: string; error?: string };
+          if (response.ok) currencySuccess.textContent = `Amounts are now shown in ${result.currency}.`;
+          else currencyError.textContent = result.error ?? 'Your currency could not be changed.';
+        } catch {
+          currencyError.textContent = 'Unable to reach the server. Please try again.';
         }
       });
 

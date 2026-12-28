@@ -1,4 +1,5 @@
 import { canonicalCategory, PRESET_CATEGORIES, type TransactionType } from './categories';
+import { otherCurrency } from './currencies';
 import { amountInCents } from './financialCalculations';
 
 // Reads bank statement files in the browser. The file itself is never uploaded:
@@ -14,26 +15,45 @@ export interface StatementRow {
   transfer: boolean;
 }
 
+export type Table = string[][];
+
+/** Which column holds what. -1 means there is none. */
+export interface ColumnChoice {
+  date: number;
+  description: number;
+  amount: number;
+  debit: number;
+  credit: number;
+  balance: number;
+}
+
+export interface ReadOptions {
+  currency?: string;
+  /** Set when the person points at the columns themselves. */
+  columns?: ColumnChoice;
+  monthFirst?: boolean;
+}
+
 export interface Statement {
   rows: StatementRow[];
   skipped: { notCompleted: number; otherCurrency: number; otherAccount: number; unreadable: number };
   balance: { amount: string; date: string } | null;
+  table: Table;
+  columns: ColumnChoice;
+  monthFirst: boolean;
+  /** Every date works both as day/month and as month/day. */
+  dateOrderUnsure: boolean;
 }
 
 /** A problem worded for the person who chose the file. */
-export class StatementError extends Error {}
+export class StatementError extends Error {
+  /** The currency the file is in, when that is the problem. */
+  currency?: string;
+  /** The file's contents, when the person could point at the columns. */
+  table?: Table;
+}
 
 const MAX_DESCRIPTION = 200;
-
-export function decodeStatement(bytes: Uint8Array): string {
-  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
-  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-  } catch {
-    return new TextDecoder('windows-1252').decode(bytes);
-  }
-}
 
 function splitCsv(text: string, separator: string): string[][] {
   const rows: string[][] = [];
@@ -68,28 +88,52 @@ function splitCsv(text: string, separator: string): string[][] {
   return rows;
 }
 
+/** Reads text with each separator banks use. The right one is recognised later. */
+export function splitTables(source: string): Table[] {
+  const text = source.replace(/^\uFEFF/, '').replace(/^sep=.\r?\n/i, '');
+  if (!text.trim()) throw new StatementError('This file is empty.');
+  if (text.startsWith('%PDF')) {
+    throw new StatementError('This is a PDF. Please download the statement as a CSV or Excel file instead.');
+  }
+  return [',', ';', '\t', '|'].map((separator) => splitCsv(text, separator));
+}
+
+const plain = (text: string): string =>
+  text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC');
 const headingOf = (cell: string): string =>
-  cell.toLowerCase().replace(/\(.*?\)|[€£$]/g, ' ').replace(/[^a-z0-9/]+/g, ' ').trim();
+  plain(cell).replace(/\(.*?\)|[*:]\w*/g, ' ').replace(/[^\p{L}\p{N}/]+/gu, ' ').trim();
 
 const DATE_HEADINGS = [
-  'started date', 'transaction date', 'posted transactions date', 'booking date', 'date',
+  'started date', 'transaction date', 'posted transactions date', 'booking date', 'buchungstag', 'date',
   'posting date', 'posted date', 'value date', 'completed date',
 ];
-const TEXT_HEADING =
-  /^(?:(?:transaction )?(?:description ?\d?|details)|narrative ?\d?|payee|partner name|merchant(?: name)?|name|counter ?party(?: name)?|beneficiary|store or payer)$/;
+// Statements in other languages: German, French, Spanish, Portuguese, Italian, Dutch,
+// Polish, Nordic, Czech, Hungarian, Turkish, Russian, Chinese and Japanese.
+const DATE_WORD =
+  /(?:^|\s)(?:\p{L}*date|datum|\p{L}+datum|buchungstag|data|fecha|dato|tarih|pvm|paivays|keltezes|дата|dt)(?:\s|$)|日期|日付|取引日|날짜/u;
+const TEXT_HEADING = new RegExp(
+  '^(?:(?:transaction )?(?:description ?\\d?|details|remarks)|narration|narrative ?\\d?|particulars|title|payee|partner name|' +
+  'merchant(?: name)?|name|counter ?party(?: name)?|beneficiary|store or payer|' +
+  'buchungstext|beschreibung|.*(?:empfanger|beguenstigter|zahlungspflichtiger).*|libelle.*|intitule|nature de l operation|' +
+  'concepto|descripcion|detalle|descricao|historico|lancamento|descrizione|causale|omschrijving|naam(?: .*)?|' +
+  'opis(?: .*)?|tytul|nadawca.*|beskrivning|tekst|text|forklaring|selite|saaja.*|popis|nazev.*|kozlemeny|' +
+  'aciklama|описание|назначение.*|摘要|摘要内容|お取り扱い内容|内容|交易描述|交易说明|적요)$', 'u');
+const AMOUNT_HEADING =
+  /^(?:(?:transaction )?amount\b(?! currency).*|betrag|umsatz|montant|importe|monto|valor|importo|bedrag|kwota(?: operacji)?|belopp|belob|beløb|maara|castka|osszeg|tutar|quantia|сумма|金额|金額|交易金额|금액)$/u;
+const DEBIT_HEADING =
+  /^(?:debits?(?: am(?:oun)?t)?|paid out|money out|withdrawals?(?: am(?:oun)?t)?|spent|soll|ausgaben?|debito|cargos?|dare|uscite|af|obciazenia|ut(?: fra konto)?|borc|расход|支出(?:金额)?|お支払金額|お引出し|출금)$/u;
+const CREDIT_HEADING =
+  /^(?:credits?(?: am(?:oun)?t)?|paid in|money in|lodgements?|deposits?(?: am(?:oun)?t)?|received|haben|einnahmen?|credito|abonos?|avere|entrate|bij|uznania|inn?(?: pa konto)?|alacak|приход|收入(?:金额)?|お預り金額|お預入れ|입금)$/u;
+const BALANCE_HEADING =
+  /^(?:(?:running|account|closing|available|ledger)? ?bal(?:ance)?|saldos?(?: .*)?|solde|kontostand|zostatek|zustatek|egyenleg|bakiye|остаток|余额|账户余额|残高|差引残高|잔액)$/u;
 
-interface Columns {
-  date: number;
+interface Columns extends ColumnChoice {
   posted: number;
-  amount: number;
-  debit: number;
-  credit: number;
   fee: number;
-  balance: number;
   currency: number;
   state: number;
   product: number;
-  kind: number;
+  kind: number[];
   category: number;
   text: number[];
   own: boolean;
@@ -98,13 +142,14 @@ interface Columns {
 function findColumns(cells: readonly string[]): Columns | null {
   const headings = cells.map(headingOf);
   const find = (pattern: RegExp) => headings.findIndex((heading) => pattern.test(heading));
-  const date = DATE_HEADINGS.map((name) => headings.indexOf(name)).find((at) => at >= 0) ?? find(/\bdate\b/);
-  const debit = find(/^(?:debits?(?: amount)?|paid out|money out|withdrawals?)$/);
-  const credit = find(/^(?:credits?(?: amount)?|paid in|money in|lodgements?|deposits?)$/);
+  const date = DATE_HEADINGS.map((name) => headings.indexOf(name)).find((at) => at >= 0) ?? find(DATE_WORD);
+  const debit = find(DEBIT_HEADING);
+  const credit = find(CREDIT_HEADING);
   const separate = debit >= 0 && credit >= 0;
-  const amount = separate ? -1 : find(/^(?:transaction )?amount\b(?! currency)/);
+  const amount = separate ? -1 : find(AMOUNT_HEADING);
   if (date < 0 || (!separate && amount < 0)) return null;
   const completed = headings.indexOf('completed date');
+  const text = headings.flatMap((heading, index) => (TEXT_HEADING.test(heading) ? [index] : []));
   return {
     date,
     posted: completed >= 0 ? completed : date,
@@ -112,18 +157,30 @@ function findColumns(cells: readonly string[]): Columns | null {
     debit: separate ? debit : -1,
     credit: separate ? credit : -1,
     fee: headings.indexOf('fee'),
-    balance: find(/^(?:running |account )?balance$/),
-    currency: find(/^(?:posted |payment |account )?currency$/),
+    balance: find(BALANCE_HEADING),
+    currency: find(/^(?:(?:posted |payment |account )?currency|wa?ehrung|wahrung|devise|moneda|moeda|divisa|valuta|waluta|muntsoort|mena|币种|통화)$/u),
     state: find(/^(?:state|status)$/),
     product: headings.indexOf('product'),
-    kind: find(/^(?:transaction )?type$|^debit\/credit$/),
+    kind: headings.flatMap((heading, index) =>
+      /^(?:(?:transaction )?type|details|debit\/credit|dr\/cr|af bij|soll\/haben)$/.test(heading) ? [index] : []),
     category: headings.indexOf('category'),
-    text: headings.flatMap((heading, index) => (TEXT_HEADING.test(heading) ? [index] : [])),
+    text,
+    description: text[0] ?? -1,
     own: headings.includes('store or payer'),
   };
 }
 
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const MONTHS = new Map<string, number>();
+for (const language of ['en', 'de', 'fr', 'es', 'pt', 'it', 'nl', 'pl', 'sv', 'da', 'nb', 'fi', 'cs', 'tr']) {
+  for (const style of ['long', 'short'] as const) {
+    const format = new Intl.DateTimeFormat(language, { day: 'numeric', month: style, timeZone: 'UTC' });
+    for (let month = 0; month < 12; month += 1) {
+      const part = format.formatToParts(new Date(Date.UTC(2026, month, 1))).find(({ type }) => type === 'month');
+      const name = plain(part?.value ?? '').replace(/\.$/, '');
+      if (/^\p{L}+$/u.test(name) && !MONTHS.has(name)) MONTHS.set(name, month + 1);
+    }
+  }
+}
 
 function calendarDate(year: number, month: number, day: number): string | null {
   const date = new Date(Date.UTC(year, month - 1, day));
@@ -132,25 +189,33 @@ function calendarDate(year: number, month: number, day: number): string | null {
   return real && year >= 1970 ? date.toISOString().slice(0, 10) : null;
 }
 
-const numericDate = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\b/;
+const numericDate = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?!\d)/;
 
 function parseDate(value: string, monthFirst: boolean): string | null {
-  const iso = /^(\d{4})[-/.](\d{2})[-/.](\d{2})(?!\d)/.exec(value);
-  if (iso) return calendarDate(Number(iso[1]), Number(iso[2]), Number(iso[3]));
-  const named = /^(\d{1,2})[ -]([a-z]{3})[a-z]*\.?,?[ -](\d{4}|\d{2})\b/i.exec(value);
-  const parts = named ?? numericDate.exec(value);
-  if (!parts) return null;
-  const year = Number(parts[3]) + (parts[3].length === 2 ? 2000 : 0);
-  if (named) return calendarDate(year, MONTHS.indexOf(named[2].toLowerCase()) + 1, Number(named[1]));
-  const [day, month] = monthFirst ? [parts[2], parts[1]] : [parts[1], parts[2]];
-  return calendarDate(year, Number(month), Number(day));
+  const yearFirst = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)/.exec(value) ?? /^((?:19|20)\d{2})(\d{2})(\d{2})(?!\d)/.exec(value);
+  if (yearFirst) return calendarDate(Number(yearFirst[1]), Number(yearFirst[2]), Number(yearFirst[3]));
+  const fullYear = (year: string) => Number(year) + (year.length === 2 ? 2000 : 0);
+
+  const numeric = numericDate.exec(value);
+  if (numeric) {
+    const [, first, second, year] = numeric;
+    return monthFirst
+      ? calendarDate(fullYear(year), Number(first), Number(second))
+      : calendarDate(fullYear(year), Number(second), Number(first));
+  }
+  const text = plain(value);
+  const monthOf = (name: string) => MONTHS.get(name) ?? MONTHS.get(name.slice(0, 3)) ?? 0;
+  const dayName = /^(\d{1,2})\.?[ -]?(?:de )?(\p{L}{3,})\.?,?[ -]?(?:de )?(\d{4}|\d{2})(?!\d)/u.exec(text);
+  if (dayName) return calendarDate(fullYear(dayName[3]), monthOf(dayName[2]), Number(dayName[1]));
+  const nameDay = /^(\p{L}{3,})\.? (\d{1,2}),? (\d{4})/u.exec(text);
+  return nameDay ? calendarDate(Number(nameDay[3]), monthOf(nameDay[1]), Number(nameDay[2])) : null;
 }
 
 /** Signed cents, or null when the text is not clearly an amount of money. */
 function parseCents(value: string): bigint | null {
-  let text = value.replace(/[−–]/g, '-').replace(/EUR|[€\s\u00a0']/gi, '');
+  let text = value.replace(/[−–]/g, '-').replace(/[\s\u00a0\u202f'’]/g, '');
   let negative = false;
-  const marker = /(DR|CR)$/i.exec(text);
+  const marker = /\d\.?(DR|CR)$/i.exec(text);
   if (marker) {
     negative = marker[1].toUpperCase() === 'DR';
     text = text.slice(0, -2);
@@ -159,14 +224,16 @@ function parseCents(value: string): bigint | null {
     negative = true;
     text = text.slice(1, -1);
   }
-  if (/^-|-$/.test(text)) {
-    negative = true;
-    text = text.replace(/^-|-$/, '');
-  }
-  text = text.replace(/^\+/, '');
+  // A currency can stand before or after the number: €5, -R$5, Rs.5, 5 zł.
+  const sign = '(?:[\\p{L}\\p{Sc}]{1,4}\\.?|\\p{L}{0,3}\\p{Sc})';
+  const parts = new RegExp(`^([-+]?)${sign}?([-+]?)(\\d[\\d.,]*)([-+]?)${sign}?$`, 'u').exec(text);
+  if (!parts) return null;
+  if ([parts[1], parts[2], parts[4]].includes('-')) negative = true;
+  text = parts[3];
 
   // The last separator marks the decimals unless it can only be grouping thousands.
-  if (/^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d{1,2})?$/.test(text)) text = text.replaceAll(',', '');
+  // Indian grouping has pairs before the last three digits: 1,23,456.
+  if (/^[1-9]\d{0,2}(?:,\d{2,3})*,\d{3}(?:\.\d{1,2})?$/.test(text)) text = text.replaceAll(',', '');
   else if (/^[1-9]\d{0,2}(?:\.\d{3})+(?:,\d{1,2})?$/.test(text)) text = text.replaceAll('.', '').replace(',', '.');
   else text = text.replace(',', '.');
   if (!/^\d{1,10}(?:\.\d{1,2})?$/.test(text)) return null;
@@ -194,54 +261,76 @@ function describe(cells: readonly string[], columns: Columns): string {
   for (const index of columns.text) {
     // UniBudget's own download puts ' before text a spreadsheet would run as a formula.
     const text = (cells[index] ?? '').replace(/^'(?=[=+\-@])/, '');
-    if (text && !parts.includes(text)) parts.push(text);
+    if (text && !/^(?:debit|credit)$/i.test(text) && !parts.includes(text)) parts.push(text);
   }
   return withoutAccountNumbers(parts.join(' ')).slice(0, MAX_DESCRIPTION).trim();
 }
 
 const TRANSFER = /\b(?:to|from) (?:\w+ )?(?:pocket|vault|savings)\b|\bpocket withdrawal\b|\bown account\b|^exchanged to\b/i;
-const EUR_ONLY = 'UniBudget works in euros, and this file is in another currency.';
 
-export function readStatement(source: string): Statement {
-  const text = source.replace(/^\uFEFF/, '');
-  if (!text.trim()) throw new StatementError('This file is empty.');
-  if (text.startsWith('%PDF')) {
-    throw new StatementError('This is a PDF. Please download the statement as a CSV file instead.');
-  }
-  if (text.startsWith('PK\u0003\u0004') || text.startsWith('\u00d0\u00cf')) {
-    throw new StatementError('This is an Excel workbook. Open it, choose Save As, and pick CSV.');
-  }
+function wrongCurrency(found: string, expected: string): StatementError {
+  const error = new StatementError(`This file is in ${found}, but your UniBudget account is in ${expected}.`);
+  error.currency = found;
+  return error;
+}
 
-  let lines: string[][] = [];
+export const readStatement = (source: string, options: ReadOptions = {}): Statement =>
+  readTables(splitTables(source), options);
+
+export function readTables(tables: readonly Table[], options: ReadOptions = {}): Statement {
+  const { currency = 'EUR' } = options;
+  let lines: Table = [];
   let columns: Columns | null = null;
-  for (const separator of [',', ';', '\t']) {
-    const candidate = splitCsv(text, separator);
+  for (const table of tables) {
     // Some banks put the account name and dates above the headings.
-    for (let index = 0; index < Math.min(candidate.length, 25) && !columns; index += 1) {
-      columns = findColumns(candidate[index]);
-      if (columns) lines = candidate.slice(index);
+    for (let index = 0; index < Math.min(table.length, 25) && !columns; index += 1) {
+      columns = findColumns(table[index]);
+      if (columns) lines = table.slice(index);
     }
     if (columns) break;
   }
+  if (!columns) lines = widestTable(tables);
+  if (options.columns) {
+    const { description, date } = options.columns;
+    const none = { fee: -1, currency: -1, state: -1, product: -1, kind: [], category: -1, own: false };
+    columns = {
+      ...(columns ?? none),
+      ...options.columns,
+      posted: columns?.date === date ? columns.posted : date,
+      text: columns?.description === description ? columns.text : [description],
+    };
+  }
   if (!columns) {
-    throw new StatementError('This file needs a heading row with a date and an amount. Is it a CSV from your bank?');
+    const error = new StatementError('UniBudget does not recognise this file’s columns.');
+    if (lines.length > 0 && lines[0].length > 1) error.table = lines;
+    else error.message += ' It needs a date and an amount. Is it a CSV or Excel file from your bank?';
+    throw error;
   }
   const found = columns;
-  const [headings, ...body] = lines;
+  const hasHeadings = parseDate(lines[0][found.date] ?? '', false) === null && parseDate(lines[0][found.date] ?? '', true) === null;
+  const body = hasHeadings ? lines.slice(1) : lines;
   if (body.length === 0) throw new StatementError('This file has no transactions in it.');
-  const moneyHeadings = [found.amount, found.debit, found.credit].map((index) => headings[index] ?? '').join(' ');
-  if (/£|\$|\b(?:GBP|USD|CHF|PLN|SEK|DKK|NOK|CAD|AUD|INR)\b/i.test(moneyHeadings)) {
-    throw new StatementError(EUR_ONLY);
+
+  const money = [found.amount, found.debit, found.credit].filter((index) => index >= 0);
+  for (const cells of lines.slice(0, 6)) {
+    const other = otherCurrency(money.map((index) => cells[index] ?? '').join(' '), currency);
+    if (other) throw wrongCurrency(other, currency);
   }
 
-  // Day first, unless a date such as 12/25/2026 is only possible with the month first.
-  const numeric = body.flatMap((cells) => numericDate.exec(cells[found.date] ?? '') ?? []);
-  const monthFirst =
-    numeric.some((_, index) => index % 4 === 2 && Number(numeric[index]) > 12) &&
-    !numeric.some((_, index) => index % 4 === 1 && Number(numeric[index]) > 12);
+  // Dates such as 05/06/2026 are settled by another date in the file, or else by the currency.
+  const numeric = body.flatMap((cells) => {
+    const parts = numericDate.exec(cells[found.date] ?? '');
+    return parts ? [[Number(parts[1]), Number(parts[2])]] : [];
+  });
+  const dayFirstOnly = numeric.some(([first]) => first > 12);
+  const monthFirstOnly = numeric.some(([, second]) => second > 12);
+  const monthFirst = options.monthFirst ?? (monthFirstOnly !== dayFirstOnly ? monthFirstOnly : currency === 'USD');
+  const dateOrderUnsure =
+    !dayFirstOnly && !monthFirstOnly && numeric.some(([first, second]) => first !== second);
 
   const skipped = { notCompleted: 0, otherCurrency: 0, otherAccount: 0, unreadable: 0 };
   const rows: StatementRow[] = [];
+  let foreign: string | undefined;
   const balances: { at: string; date: string; cents: bigint; change: bigint }[] = [];
 
   for (const cells of body) {
@@ -250,8 +339,10 @@ export function readStatement(source: string): Statement {
       skipped.notCompleted += 1;
       continue;
     }
-    if (at(found.currency) && at(found.currency).toUpperCase() !== 'EUR') {
+    const rowCurrency = at(found.currency).toUpperCase();
+    if (/^[A-Z]{3}$/.test(rowCurrency) && rowCurrency !== currency) {
       skipped.otherCurrency += 1;
+      foreign ??= rowCurrency;
       continue;
     }
     if (at(found.product) && !/^current$/i.test(at(found.product))) {
@@ -263,7 +354,7 @@ export function readStatement(source: string): Statement {
     let cents: bigint | null;
     if (found.amount >= 0) {
       cents = parseCents(at(found.amount));
-      if (cents !== null && cents > 0n && /^(?:debit|dr)$/i.test(at(found.kind))) cents = -cents;
+      if (cents !== null && cents > 0n && found.kind.some((index) => /^(?:debit|dr|soll|af)$/i.test(at(index)))) cents = -cents;
       const fee = at(found.fee) ? parseCents(at(found.fee)) : 0n;
       if (cents !== null && fee !== null) cents -= fee;
     } else {
@@ -276,7 +367,8 @@ export function readStatement(source: string): Statement {
       cents = out === null || into === null ? null : into - out;
     }
     if (!date || cents === null) {
-      skipped.unreadable += 1;
+      // Titles and headings above the first transaction are not missing transactions.
+      if (rows.length > 0 || date || cents !== null) skipped.unreadable += 1;
       continue;
     }
 
@@ -299,16 +391,42 @@ export function readStatement(source: string): Statement {
       type,
       amount: centsToAmount(cents < 0n ? -cents : cents),
       description,
-      transfer: /^exchange$/i.test(at(found.kind)) || TRANSFER.test(description),
+      transfer: found.kind.some((index) => /^exchange$/i.test(at(index))) || TRANSFER.test(description),
       ...(category ? { category } : {}),
     });
   }
 
   if (rows.length === 0) {
-    if (skipped.otherCurrency > 0) throw new StatementError(EUR_ONLY);
-    throw new StatementError('There are no transactions in this file that UniBudget can read.');
+    if (foreign) throw wrongCurrency(foreign, currency);
+    const error = new StatementError('UniBudget could not read any transactions with these columns.');
+    error.table = lines;
+    throw error;
   }
-  return { rows, skipped, balance: latestBalance(balances) };
+  const { date, description, amount, debit, credit, balance } = found;
+  return {
+    rows,
+    skipped,
+    balance: latestBalance(balances),
+    table: lines,
+    columns: { date, description, amount, debit, credit, balance },
+    monthFirst,
+    dateOrderUnsure,
+  };
+}
+
+/** The reading of the file that looks most like a table, for a person to check. */
+function widestTable(tables: readonly Table[]): Table {
+  let best: Table = [];
+  let bestScore = 0;
+  for (const table of tables) {
+    const widths = new Map<number, number>();
+    for (const { length } of table) widths.set(length, (widths.get(length) ?? 0) + 1);
+    const [width, count] = [...widths].sort((a, b) => b[1] * b[0] - a[1] * a[0])[0] ?? [0, 0];
+    if (width < 2 || width * count <= bestScore) continue;
+    bestScore = width * count;
+    best = table.filter((cells) => cells.length === width);
+  }
+  return best;
 }
 
 function latestBalance(
@@ -330,15 +448,15 @@ function latestBalance(
 
 const RULES: Record<TransactionType, readonly (readonly [string, RegExp])[]> = {
   income: [
-    ['Refund', /\b(?:refund(?:ed)?|reversal|cashback)\b/i],
-    ['Job', /\b(?:salary|payroll|wages?|payslip)\b/i],
+    ['Refund', /\b(?:refund(?:ed)?|reembolso|remboursement|ruckerstattung|reversal|cashback)\b/i],
+    ['Job', /\b(?:salary|payroll|wages?|payslip|gehalt|lohn|salaire|salario|nomina|stipendio)\b/i],
     ['Student loan', /\bstudent (?:loan|finance)\b/i],
     ['Scholarship', /\b(?:susi|scholarship|bursary|grant)\b/i],
   ],
   expense: [
-    ['Eating out', /\b(?:deliveroo|just ?eat|uber ?\*? ?eats|mc ?donald'?s|supermac'?s|burger king|kfc|subway|domino'?s|starbucks|costa|insomnia|nando'?s|caf[eé]|coffee|restaurant|pizza|bakery|takeaway|pub|bar)(?![\p{L}\p{N}])/iu],
-    ['Groceries', /\b(?:tesco|aldi|lidl|dunnes|super ?valu|centra|spar|mace|londis|sainsbury'?s|asda|morrisons|waitrose|co-?op|iceland|carrefour|groceries|supermarket)\b/i],
-    ['Transport', /\b(?:bus|irish rail|iarnr[oó]d|luas|dart|leap ?card|tfi|trainline|uber|bolt|free ?now|taxi|parking|circle k|applegreen|petrol)\b/i],
+    ['Eating out', /\b(?:deliveroo|just ?eat|uber ?\*? ?eats|mc ?donald'?s|supermac'?s|burger king|kfc|subway|domino'?s|starbucks|costa|insomnia|nando'?s|caf[eé]|coffee|restaurant|pizza|bakery|takeaway|swiggy|zomato|ifood|doordash|grubhub|glovo|foodora|chipotle|greggs|padaria|lanchonete|lieferando|pub|bar)(?![\p{L}\p{N}])/iu],
+    ['Groceries', /\b(?:tesco|aldi|lidl|dunnes|super ?valu|centra|spar|mace|londis|sainsbury'?s|asda|morrisons|waitrose|co-?op|iceland|carrefour|groceries|supermarket|walmart|kroger|costco|trader joe'?s|whole foods|safeway|rewe|edeka|kaufland|mercadona|albert heijn|jumbo|biedronka|woolworths|coles|dmart|bigbasket|blinkit|zepto|mercado|supermercado|supermarche|supermarkt)\b/i],
+    ['Transport', /\b(?:bus|irish rail|iarnr[oó]d|luas|dart|leap ?card|tfi|trainline|uber|bolt|free ?now|taxi|parking|circle k|lyft|ola|sncf|deutsche bahn|renfe|tfl|metro|irctc|rapido|applegreen|petrol)\b/i],
     ['Subscriptions', /\b(?:netflix|spotify|disney ?plus|prime video|amazon prime|apple\.com\/bill|icloud|google one|youtube premium|audible|openai|chatgpt|patreon|subscription)\b/i],
     ['Travel', /\b(?:ryanair|aer lingus|easyjet|airbnb|booking\.com|hostelworld|hotel|hostel|airlines?)\b/i],
     ['Rent', /\b(?:rent|landlord|letting)\b/i],
@@ -359,13 +477,13 @@ interface PastTransaction {
 
 // Shop lines often end in a changing branch or terminal number.
 export const shopKey = (text: string): string =>
-  text.toLowerCase().replace(/[^\p{L}]+/gu, ' ').trim();
+  text.replace(/^(?:POSC?\d{2}[A-Z]{3}|VD[PC]-)\s*/, '').toLowerCase().replace(/[^\p{L}]+/gu, ' ').trim();
 
-/** The person's latest choice for the same shop, then well-known names, then Other. */
-export function suggestCategory(
+/** The person's latest choice for the same shop, then well-known names. */
+export function findCategory(
   row: Pick<StatementRow, 'type' | 'description' | 'category'>,
   past: readonly PastTransaction[],
-): string {
+): string | undefined {
   if (row.category) return row.category;
   const key = shopKey(row.description);
   const before =
@@ -374,8 +492,10 @@ export function suggestCategory(
       (item) => item.type === row.type && (shopKey(item.description) === key || shopKey(item.storeName ?? '') === key),
     );
   if (before) return before.category;
-  return RULES[row.type].find(([, pattern]) => pattern.test(row.description))?.[0] ?? 'Other';
+  return RULES[row.type].find(([, pattern]) => pattern.test(row.description))?.[0];
 }
+
+export const suggestCategory = (...input: Parameters<typeof findCategory>): string => findCategory(...input) ?? 'Other';
 
 /**
  * Marks lines that are probably saved already. Each saved transaction accounts for one

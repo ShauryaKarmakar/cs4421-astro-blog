@@ -1,11 +1,17 @@
 ---
 import BaseHead from '@/components/BaseHead.astro';
 import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
-import { APP_CURRENCY } from '@/lib/currencyFormatting';
+import { getAccountCurrency } from '@/lib/accountCurrency';
+import { currencyPrefix } from '@/lib/currencies';
+
+const userId = Astro.locals.userId;
+if (!userId) return Astro.redirect('/login', 303);
+const currency = await getAccountCurrency(userId);
+const symbol = currencyPrefix(currency).trim();
 ---
 
 <!doctype html>
-<html lang="en" class="workspace-page">
+<html lang="en" class="workspace-page" data-currency={currency}>
   <head>
     <BaseHead
       title="Transactions - UniBudget"
@@ -88,9 +94,9 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
               </p>
             </fieldset>
             <div class="field-group">
-              <label for="transaction-amount">Amount <span>({APP_CURRENCY})</span></label>
-              <div class="amount-input">
-                <span aria-hidden="true">€</span>
+              <label for="transaction-amount">Amount <span>({currency})</span></label>
+              <div class="amount-input" style={`--symbol-length: ${symbol.length}`}>
+                <span aria-hidden="true">{symbol}</span>
                 <input
                   id="transaction-amount"
                   name="amount"
@@ -240,7 +246,7 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
 
     <script>
       import { canonicalCategory, categoryOptions, usedCategories } from '../lib/categories';
-      import { formatCurrencyAmount } from '../lib/currencyFormatting';
+      import { formatCurrencyAmount, pageCurrency } from '../lib/currencyFormatting';
       import { transactionsToCsv } from '../lib/transactionsCsv';
 
       interface Transaction {
@@ -338,7 +344,7 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
 
       /** Saves the transactions that are currently listed, so filters apply. */
       function downloadCsv(): void {
-        const file = new Blob([transactionsToCsv(visibleTransactions())], {
+        const file = new Blob([transactionsToCsv(visibleTransactions(), pageCurrency())], {
           type: 'text/csv;charset=utf-8',
         });
         const link = document.createElement('a');
@@ -1215,7 +1221,7 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
   }
 
   .amount-input input {
-    padding-left: 29px;
+    padding-left: calc(19px + var(--symbol-length, 1) * 0.68em);
   }
 
   .amount-input input::-webkit-inner-spin-button,

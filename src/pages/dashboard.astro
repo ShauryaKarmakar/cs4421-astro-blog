@@ -2,6 +2,7 @@
 import BaseHead from '@/components/BaseHead.astro';
 import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
 import { formatCurrencyAmount } from '@/lib/currencyFormatting';
+import { getAccountCurrency } from '@/lib/accountCurrency';
 import { pool } from '@/lib/db';
 import { getSessionCookie, validateSession } from '@/lib/session';
 
@@ -30,17 +31,18 @@ const account = await pool.query<{
    FROM users WHERE id = $1`,
   [userId],
 );
+const currency = await getAccountCurrency(userId);
 const needsRecoveryCode = !account.rows[0]?.has_code;
 const { bank_balance: bankBalance, bank_balance_date: bankBalanceDate } = account.rows[0] ?? {};
 const bankBalanceText = bankBalance &&
-  `${bankBalance.startsWith('-') ? '−' : ''}${formatCurrencyAmount(bankBalance.replace('-', ''))}`;
+  `${bankBalance.startsWith('-') ? '−' : ''}${formatCurrencyAmount(bankBalance.replace('-', ''), currency)}`;
 const bankBalanceDay = bankBalanceDate && new Intl.DateTimeFormat('en-GB', {
   day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
 }).format(new Date(`${bankBalanceDate}T00:00:00Z`));
 ---
 
 <!doctype html>
-<html lang="en" class="workspace-page">
+<html lang="en" class="workspace-page" data-currency={currency}>
   <head>
     <BaseHead title="Overview - UniBudget" description="Your UniBudget financial overview." />
   </head>
@@ -61,6 +63,14 @@ const bankBalanceDay = bankBalanceDate && new Intl.DateTimeFormat('en-GB', {
             <a href="/account">Create one now</a>
           </p>
         )}
+
+        <p id="install-notice" class="recovery-notice" hidden>
+          <span>Add UniBudget to your home screen to open it like an app.</span>
+          <span class="notice-actions">
+            <button id="install-now" type="button">Add it</button>
+            <button id="install-later" type="button">Not now</button>
+          </span>
+        </p>
 
         <section class="summary-section" aria-labelledby="summary-title">
           <div class="section-heading">
@@ -257,6 +267,35 @@ const bankBalanceDay = bankBalanceDate && new Intl.DateTimeFormat('en-GB', {
       import { formatCurrencyCents } from '../lib/currencyFormatting';
       import { isBudgetNotSet } from '../lib/budgetDisplay';
       import { spendingByCategory } from '../lib/categories';
+      import { deviceKind, isInstalled, promptInstall } from '../lib/installApp';
+      import { hasSharedFile } from '../lib/sharedFile';
+
+      // A statement shared while logged out is still waiting after logging in.
+      void hasSharedFile().then((waiting) => {
+        if (waiting) window.location.replace('/transactions/import');
+      });
+
+      const installNotice = document.getElementById('install-notice') as HTMLParagraphElement;
+      const noticeKey = 'unibudget-install-dismissed';
+      const dismissInstall = () => {
+        installNotice.hidden = true;
+        try {
+          localStorage.setItem(noticeKey, '1');
+        } catch {
+          // It will be offered again next time.
+        }
+      };
+      try {
+        installNotice.hidden = isInstalled() || deviceKind() === 'computer' || localStorage.getItem(noticeKey) === '1';
+      } catch {
+        // Leave the notice hidden.
+      }
+      document.getElementById('install-later')?.addEventListener('click', dismissInstall);
+      document.getElementById('install-now')?.addEventListener('click', async () => {
+        const answer = await promptInstall();
+        if (answer === 'unavailable') window.location.assign('/account#install');
+        else dismissInstall();
+      });
 
       interface Transaction {
         id: string;
@@ -763,6 +802,11 @@ const bankBalanceDay = bankBalanceDate && new Intl.DateTimeFormat('en-GB', {
 </html>
 
 <style>
+  .notice-actions { display: flex; gap: 8px; }
+  .notice-actions button { min-height: 38px; padding: 0 12px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: transparent; color: var(--color-text-primary); cursor: pointer; font: inherit; font-weight: 600; }
+  .notice-actions button:first-child { border-color: var(--color-accent); }
+  .notice-actions button:focus-visible { outline: 3px solid var(--color-focus-ring); outline-offset: 2px; }
+
   .bank-balance {
     display: flex;
     flex-wrap: wrap;

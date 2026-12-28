@@ -1,10 +1,16 @@
 ---
 import BaseHead from '@/components/BaseHead.astro';
 import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
+import { getAccountCurrency } from '@/lib/accountCurrency';
+import { BANK_GUIDES } from '@/lib/bankGuides';
+
+const userId = Astro.locals.userId;
+if (!userId) return Astro.redirect('/login', 303);
+const currency = await getAccountCurrency(userId);
 ---
 
 <!doctype html>
-<html lang="en" class="workspace-page">
+<html lang="en" class="workspace-page" data-currency={currency}>
   <head>
     <BaseHead
       title="Import a bank statement - UniBudget"
@@ -21,18 +27,26 @@ import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
         </header>
 
         <section class="panel" aria-labelledby="choose-title">
-          <h2 id="choose-title">Choose your file</h2>
-          <ol class="steps">
-            <li>In your bank’s app or website, open your account and find <strong>Statement</strong> or <strong>Export</strong>.</li>
-            <li>Pick the dates you want, and choose <strong>CSV</strong> as the format. In Revolut, choose <strong>Excel</strong>.</li>
-            <li>Choose that file here. You can check everything before it is saved.</li>
-          </ol>
+          <h2 id="choose-title">1. Get the file from your bank</h2>
+          <label class="bank-choice">Your bank
+            <select id="bank">
+              {BANK_GUIDES.map(({ id, name }) => <option value={id} selected={id === 'other'}>{name}</option>)}
+            </select>
+          </label>
+          {BANK_GUIDES.map(({ id, steps }) => (
+            <ol class="steps" data-bank={id} hidden={id !== 'other'}>
+              {steps.map((step) => <li>{step}</li>)}
+            </ol>
+          ))}
+          <p id="from-date" class="from-date" hidden></p>
+          <h2>2. Add it here</h2>
           <label id="drop-zone" class="drop-zone">
-            <input id="statement-file" class="sr-only" type="file" accept=".csv,.txt,.tsv,text/csv" disabled />
+            <input id="statement-file" class="sr-only" type="file" accept=".csv,.txt,.tsv,.xlsx,.ofx,.qfx,.xls,text/csv" disabled />
             <strong id="file-label">Loading…</strong>
             <span>or drop it here</span>
           </label>
           <p id="file-error" class="message error" role="alert"></p>
+          <button id="switch-currency" class="secondary" type="button" hidden></button>
           <p class="privacy">
             <strong>Your file stays on this device.</strong> UniBudget never connects to your bank or asks for your
             bank login. It saves only the date, amount, description and category of the transactions you add.
@@ -40,11 +54,39 @@ import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
           </p>
         </section>
 
+        <section id="mapper" class="panel" aria-labelledby="mapper-title" hidden>
+          <h2 id="mapper-title" tabindex="-1">Which column is which?</h2>
+          <p class="summary">These are the first lines of your file. Choose where each detail is.</p>
+          <div class="table-scroll"><table class="sample"><tbody id="sample-rows"></tbody></table></div>
+          <form id="mapper-form" class="mapper-form">
+            <label>Date <select name="date" required></select></label>
+            <label>Description <select name="description"></select></label>
+            <label>Amounts are in
+              <select name="layout">
+                <option value="one">One column</option>
+                <option value="two">Two columns: money out and money in</option>
+              </select>
+            </label>
+            <label data-layout="one">Amount <select name="amount"></select></label>
+            <label data-layout="two" hidden>Money out <select name="debit"></select></label>
+            <label data-layout="two" hidden>Money in <select name="credit"></select></label>
+            <label>Balance, if there is one <select name="balance"></select></label>
+            <button class="primary" type="submit">Read the file</button>
+          </form>
+          <p id="mapper-error" class="message error" role="alert"></p>
+        </section>
+
         <section id="review" class="panel" aria-labelledby="review-title" hidden>
           <h2 id="review-title" tabindex="-1">Check before adding</h2>
           <p id="review-summary" class="summary"></p>
           <ul id="review-notes" class="notes"></ul>
-          <button id="swap" class="secondary" type="button" hidden>These are payments, not income. Swap them</button>
+          <div class="fixes">
+            <button id="swap" class="secondary" type="button" hidden>These are payments, not income. Swap them</button>
+            <button id="swap-dates" class="secondary" type="button" hidden></button>
+            <button id="fix-columns" class="link-button" type="button">Something in the wrong place?</button>
+          </div>
+          <div id="views" class="views" role="group" aria-label="Which transactions to show"></div>
+          <p id="view-help" class="summary"></p>
           <div class="table-scroll">
             <table>
               <thead>
@@ -83,7 +125,7 @@ import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
           <h2 id="balance-title">Bank balance</h2>
           <p class="summary">How much is in your account now. It appears on your overview and does not change your totals.</p>
           <form id="balance-form" class="balance-form">
-            <label>Balance (EUR)
+            <label><span>Balance (<span id="balance-currency">{currency}</span>)</span>
               <input id="balance-amount" type="number" step="0.01" min="-9999999999.99" max="9999999999.99" placeholder="0.00" required />
             </label>
             <label>On this date
@@ -99,17 +141,20 @@ import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
 
     <script>
       import {
-        decodeStatement,
+        findCategory,
         findDuplicates,
-        readStatement,
+        readTables,
         shopKey,
         StatementError,
-        suggestCategory,
+        type ReadOptions,
         type Statement,
         type StatementRow,
+        type Table,
       } from '../../lib/bankStatement';
       import { categoryOptions } from '../../lib/categories';
-      import { formatCurrencyAmount } from '../../lib/currencyFormatting';
+      import { formatCurrencyAmount, pageCurrency } from '../../lib/currencyFormatting';
+      import { takeSharedFile } from '../../lib/sharedFile';
+      import { readStatementFile } from '../../lib/statementFile';
 
       interface SavedTransaction {
         type: 'income' | 'expense';
@@ -127,7 +172,16 @@ import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
         chosen: boolean;
         chosenCategory: string;
         duplicate: boolean;
+        view: View;
       }
+
+      type View = 'check' | 'ready' | 'out' | 'all';
+      const VIEWS: Record<View, { label: string; help: string }> = {
+        check: { label: 'To check', help: 'UniBudget was not sure about the category of these. They are added as “Other” unless you change them.' },
+        ready: { label: 'Ready', help: 'These have a category already. Have a quick look if you like.' },
+        out: { label: 'Not adding', help: 'Already in UniBudget, or moved between your own accounts. Tick any you do want.' },
+        all: { label: 'All', help: '' },
+      };
 
       const MAX_FILE_BYTES = 2_000_000;
       const MAX_LINES = 2_000;
@@ -159,6 +213,16 @@ import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
       let statement: Statement | null = null;
       let rows: ReviewRow[] = [];
       let importedIds: string[] = [];
+      let tables: Table[] = [];
+      let options: ReadOptions = { currency: pageCurrency() };
+      let view: View = 'all';
+      let fileName = '';
+      const mapper = element('mapper');
+      const mapperForm = element<HTMLFormElement>('mapper-form');
+      const mapperError = element('mapper-error');
+      const switchCurrency = element<HTMLButtonElement>('switch-currency');
+      const swapDates = element<HTMLButtonElement>('swap-dates');
+      const bank = element<HTMLSelectElement>('bank');
 
       async function api<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
         let response: Response;
@@ -207,20 +271,46 @@ import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
 
       function prepareRows(source: readonly StatementRow[]): void {
         const duplicates = findDuplicates(source, saved);
-        rows = source.map((row, index) => ({
-          ...row,
-          chosenCategory: suggestCategory(row, saved),
-          duplicate: duplicates[index],
-          chosen: !duplicates[index] && !row.transfer,
-        }));
+        rows = source.map((row, index) => {
+          const category = findCategory(row, saved);
+          const out = duplicates[index] || row.transfer;
+          return {
+            ...row,
+            chosenCategory: category ?? 'Other',
+            duplicate: duplicates[index],
+            chosen: !out,
+            view: out ? 'out' : category ? 'ready' : 'check',
+          };
+        });
+        view = (['check', 'ready', 'out'] as const).find((name) => rows.some((row) => row.view === name)) ?? 'all';
+      }
+
+      const inView = (row: ReviewRow) => view === 'all' || row.view === view;
+
+      function renderViews(): void {
+        const names = (Object.keys(VIEWS) as View[]).filter((name) => name === 'all' || rows.some((row) => row.view === name));
+        element('views').replaceChildren(
+          ...names.map((name) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.dataset.view = name;
+            const total = name === 'all' ? rows.length : rows.filter((row) => row.view === name).length;
+            button.textContent = `${VIEWS[name].label} (${total})`;
+            button.setAttribute('aria-pressed', String(name === view));
+            return button;
+          }),
+        );
+        element('view-help').textContent = VIEWS[view].help;
       }
 
       function updateTotals(): void {
         const chosen = rows.filter((row) => row.chosen).length;
         importButton.textContent = chosen ? `Add ${count(chosen)}` : 'Add transactions';
         importButton.disabled = chosen === 0;
-        selectAll.checked = chosen === rows.length;
-        selectAll.indeterminate = chosen > 0 && chosen < rows.length;
+        const shown = rows.filter(inView);
+        const ticked = shown.filter((row) => row.chosen).length;
+        selectAll.checked = shown.length > 0 && ticked === shown.length;
+        selectAll.indeterminate = ticked > 0 && ticked < shown.length;
       }
 
       function renderNotes(): void {
@@ -232,7 +322,7 @@ import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
           duplicates && `${count(duplicates)} already in UniBudget, so not ticked.`,
           transfers && `${count(transfers, 'transfer')} between your own accounts, so not ticked.`,
           skipped.notCompleted && `${count(skipped.notCompleted, 'line')} left out: pending or cancelled.`,
-          skipped.otherCurrency && `${count(skipped.otherCurrency, 'line')} left out: not in euros.`,
+          skipped.otherCurrency && `${count(skipped.otherCurrency, 'line')} left out: not in ${pageCurrency()}.`,
           skipped.otherAccount && `${count(skipped.otherAccount, 'line')} left out: from a savings pocket.`,
           skipped.unreadable && `${count(skipped.unreadable, 'line')} could not be read. Check nothing is missing.`,
         ].filter((note): note is string => Boolean(note));
@@ -242,13 +332,17 @@ import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
         const dates = rows.map((row) => row.date).sort();
         element('review-summary').textContent =
           `Found ${count(rows.length)} from ${showDate(dates[0])} to ${showDate(dates[dates.length - 1])}. ` +
-          'Untick anything you do not want, and change any category that looks wrong.';
+          'Untick anything you do not want.';
+        swapDates.hidden = !statement.dateOrderUnsure;
+        swapDates.textContent = statement.monthFirst
+          ? 'Dates look wrong? Read them as day/month'
+          : 'Dates look wrong? Read them as month/day';
         // Some card statements list payments without a minus sign.
         swapButton.hidden = rows.length < 2 || rows.some((row) => row.type === 'expense');
       }
 
       function renderRows(): void {
-        const options = {
+        const choices = {
           income: categoryOptions('income', saved),
           expense: categoryOptions('expense', saved),
         };
@@ -257,6 +351,7 @@ import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
             const line = document.createElement('tr');
             line.dataset.index = String(index);
             line.classList.toggle('unchosen', !row.chosen);
+            line.hidden = !inView(row);
             const cell = (className: string, ...content: (Node | string)[]) => {
               const item = document.createElement('td');
               item.className = className;
@@ -280,9 +375,9 @@ import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
             );
             const select = document.createElement('select');
             select.setAttribute('aria-label', `Category for ${name}`);
-            const names = options[row.type].includes(row.chosenCategory)
-              ? options[row.type]
-              : [...options[row.type], row.chosenCategory];
+            const names = choices[row.type].includes(row.chosenCategory)
+              ? choices[row.type]
+              : [...choices[row.type], row.chosenCategory];
             select.append(...names.map((option) => new Option(option, option)));
             select.value = row.chosenCategory;
             cell('category', select);
@@ -290,11 +385,14 @@ import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
             return line;
           }),
         );
+        renderViews();
         updateTotals();
       }
 
       function closeReview(): void {
         review.hidden = true;
+        mapper.hidden = true;
+        switchCurrency.hidden = true;
         statement = null;
         rows = [];
         reviewRows.replaceChildren();
@@ -311,14 +409,65 @@ import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
           if (file.size > MAX_FILE_BYTES) {
             throw new StatementError('This file is too large. Download a shorter date range and try again.');
           }
-          const result = readStatement(decodeStatement(new Uint8Array(await file.arrayBuffer())));
+          tables = await readStatementFile(new Uint8Array(await file.arrayBuffer()));
+          options = { currency: pageCurrency() };
+          fileName = file.name;
+          await loadSaved();
+          readFile();
+        } catch (error) {
+          fileInput.value = '';
+          fileError.textContent = messageOf(error);
+        }
+      }
+
+      function showMapper(table: Table): void {
+        const width = Math.max(...table.slice(0, 5).map((cells) => cells.length));
+        element('sample-rows').replaceChildren(
+          ...table.slice(0, 5).map((cells) => {
+            const line = document.createElement('tr');
+            for (let index = 0; index < width; index += 1) line.insertCell().textContent = cells[index] ?? '';
+            return line;
+          }),
+        );
+        const names = Array.from({ length: width }, (_, index) => {
+          const example = table.slice(0, 5).map((cells) => cells[index]).find(Boolean) ?? 'empty';
+          return `Column ${index + 1}: ${example.slice(0, 30)}`;
+        });
+        const known = options.columns ?? statement?.columns;
+        for (const select of mapperForm.querySelectorAll<HTMLSelectElement>('select:not([name="layout"])')) {
+          select.replaceChildren(new Option('Choose…', ''), ...names.map((name, index) => new Option(name, String(index))));
+          const current = known?.[select.name as keyof typeof known] ?? -1;
+          select.value = current >= 0 ? String(current) : '';
+        }
+        const layout = mapperForm.elements.namedItem('layout') as HTMLSelectElement;
+        layout.value = known && known.debit >= 0 ? 'two' : 'one';
+        showLayout();
+        mapperError.textContent = '';
+        mapper.hidden = false;
+        element('mapper-title').focus();
+      }
+
+      function showLayout(): void {
+        const layout = (mapperForm.elements.namedItem('layout') as HTMLSelectElement).value;
+        for (const label of mapperForm.querySelectorAll<HTMLElement>('[data-layout]')) {
+          label.hidden = label.dataset.layout !== layout;
+          const select = label.querySelector('select');
+          if (select) select.required = !label.hidden;
+        }
+      }
+
+      /** Reads the open file again with the current choices. */
+      function readFile(): void {
+        fileError.textContent = '';
+        try {
+          const result = readTables(tables, options);
           if (result.rows.length > MAX_LINES) {
             throw new StatementError(`This file has more than ${MAX_LINES} transactions. Download a shorter date range.`);
           }
-          await loadSaved();
           statement = result;
           prepareRows(result.rows);
-          fileLabel.textContent = file.name;
+          fileLabel.textContent = fileName;
+          mapper.hidden = true;
           const { balance } = result;
           element('balance-choice').hidden = !balance;
           // Do not replace a newer balance with one from an older statement.
@@ -331,8 +480,24 @@ import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
           review.hidden = false;
           element('review-title').focus();
         } catch (error) {
+          review.hidden = true;
           fileInput.value = '';
+          fileLabel.textContent = 'Choose a statement file';
+          if (error instanceof StatementError && error.table) {
+            showMapper(error.table);
+            // The first time, the heading says it all. After that, say what went wrong.
+            mapperError.textContent = options.columns ? error.message : '';
+            return;
+          }
           fileError.textContent = messageOf(error);
+          if (error instanceof StatementError && error.currency) {
+            switchCurrency.dataset.currency = error.currency;
+            switchCurrency.textContent = `Change my account to ${error.currency}`;
+            switchCurrency.hidden = false;
+            if (saved.length > 0) {
+              fileError.textContent += ` Changing it relabels the ${count(saved.length)} you already have. It does not convert them.`;
+            }
+          }
         }
       }
 
@@ -380,6 +545,7 @@ import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
             await loadSaved();
             const picked = rows;
             prepareRows(rows);
+            view = 'all';
             rows = rows.map((row, index) => ({
               ...row,
               chosenCategory: picked[index].chosenCategory,
@@ -454,7 +620,7 @@ import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
         importStatus.textContent = others ? `Also changed ${count(others, 'other line')} from ${row.description}.` : '';
       });
       selectAll.addEventListener('change', () => {
-        for (const row of rows) row.chosen = selectAll.checked;
+        for (const row of rows) if (inView(row)) row.chosen = selectAll.checked;
         renderRows();
       });
       swapButton.addEventListener('click', () => {
@@ -464,6 +630,89 @@ import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
         renderNotes();
         renderRows();
       });
+      element('views').addEventListener('click', (event) => {
+        const chosen = (event.target as HTMLElement).closest<HTMLButtonElement>('button')?.dataset.view as View | undefined;
+        if (!chosen) return;
+        view = chosen;
+        [...reviewRows.rows].forEach((line, index) => {
+          line.hidden = !inView(rows[index]);
+        });
+        renderViews();
+        updateTotals();
+        element('views').querySelector<HTMLButtonElement>(`[data-view="${chosen}"]`)?.focus();
+      });
+      swapDates.addEventListener('click', () => {
+        options = { ...options, monthFirst: !statement?.monthFirst };
+        readFile();
+      });
+      element('fix-columns').addEventListener('click', () => {
+        if (statement) showMapper(statement.table);
+      });
+      mapperForm.addEventListener('change', showLayout);
+      mapperForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const data = new FormData(mapperForm);
+        const column = (name: string) => (data.get(name) ? Number(data.get(name)) : -1);
+        const two = data.get('layout') === 'two';
+        options = {
+          ...options,
+          columns: {
+            date: column('date'),
+            description: column('description'),
+            amount: two ? -1 : column('amount'),
+            debit: two ? column('debit') : -1,
+            credit: two ? column('credit') : -1,
+            balance: column('balance'),
+          },
+        };
+        readFile();
+      });
+      switchCurrency.addEventListener('click', async () => {
+        switchCurrency.disabled = true;
+        try {
+          const { currency } = await api<{ currency: string }>('/api/profile', 'PUT', { currency: switchCurrency.dataset.currency });
+          document.documentElement.dataset.currency = currency;
+          element('balance-currency').textContent = currency;
+          options = { ...options, currency };
+          switchCurrency.hidden = true;
+          readFile();
+        } catch (error) {
+          fileError.textContent = messageOf(error);
+        } finally {
+          switchCurrency.disabled = false;
+        }
+      });
+
+      const bankKey = 'unibudget-bank';
+      function showBank(): void {
+        for (const steps of document.querySelectorAll<HTMLElement>('[data-bank]')) steps.hidden = steps.dataset.bank !== bank.value;
+      }
+      bank.addEventListener('change', () => {
+        showBank();
+        try {
+          localStorage.setItem(bankKey, bank.value);
+        } catch {
+          // It will need choosing again next time.
+        }
+      });
+      try {
+        const last = localStorage.getItem(bankKey);
+        if (last && [...bank.options].some((option) => option.value === last)) bank.value = last;
+      } catch {
+        // Keep the general steps.
+      }
+      showBank();
+
+      function showFromDate(): void {
+        const latest = saved.map((item) => item.transactionDate).filter((date) => date <= today()).sort().pop();
+        if (!latest) return;
+        // A few days' overlap catches payments the bank was still processing.
+        const from = new Date(new Date(`${latest}T00:00:00Z`).getTime() - 4 * 86_400_000).toISOString().slice(0, 10);
+        element('from-date').textContent =
+          `Your latest transaction here is from ${showDate(latest)}, so choose dates from ${showDate(from)}. Repeats are spotted for you.`;
+        element('from-date').hidden = false;
+      }
+
       importButton.addEventListener('click', () => void runImport());
       cancelButton.addEventListener('click', closeReview);
       undoButton.addEventListener('click', () => void undoImport());
@@ -491,6 +740,10 @@ import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
       showBalance(null);
       fileInput.disabled = false;
       fileLabel.textContent = 'Choose a statement file';
+      void takeSharedFile().then((file) => {
+        if (file) return openFile(file);
+        return loadSaved().then(showFromDate).catch(() => {});
+      });
       api<{ balance: Balance | null }>('/api/balance')
         .then(({ balance }) => {
           // Keep anything typed while this was loading.
@@ -520,6 +773,20 @@ import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
   }
   h2 { margin: 0 0 8px; color: var(--color-text-primary); font-size: 1.15rem; font-weight: 600; outline: none; }
   .steps { margin: 0 0 18px; padding-left: 20px; color: var(--color-text-secondary); font-size: 0.88rem; line-height: 1.7; }
+  .bank-choice, .mapper-form label { display: grid; gap: 7px; color: var(--color-text-primary); font-size: 0.8rem; font-weight: 600; }
+  .bank-choice { max-width: 340px; margin: 14px 0; }
+  .bank-choice select, .mapper-form select { width: 100%; min-width: 0; height: 43px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-input); color: var(--color-text-primary); font: inherit; }
+  .bank-choice select:focus-visible, .mapper-form select:focus-visible, .link-button:focus-visible, .views :global(button:focus-visible) { outline: 3px solid var(--color-focus-ring); outline-offset: 2px; }
+  .from-date { margin: 0 0 18px; padding: 11px 14px; border-left: 3px solid var(--color-accent); background: var(--color-accent-soft); color: var(--color-text-primary); font-size: 0.86rem; line-height: 1.5; }
+  .drop-zone { margin-top: 12px; }
+  .mapper-form { display: grid; align-items: end; gap: 14px; margin-top: 16px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+  .sample :global(td) { white-space: nowrap; }
+  .fixes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .link-button { padding: 6px 0; border: 0; background: none; color: var(--color-accent-hover); cursor: pointer; font: inherit; font-size: 0.82rem; text-decoration: underline; }
+  .views { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .views :global(button) { min-height: 38px; padding: 0 14px; border: 1px solid var(--color-border-strong); border-radius: 999px; background: transparent; color: var(--color-text-secondary); cursor: pointer; font: inherit; font-size: 0.82rem; font-weight: 600; }
+  .views :global(button[aria-pressed='true']) { border-color: var(--color-accent); background: var(--color-accent-soft); color: var(--color-text-primary); }
+  #view-help:empty { display: none; }
   .steps strong, .privacy strong { color: var(--color-text-primary); }
   .drop-zone {
     display: grid;
@@ -583,7 +850,6 @@ import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
   .primary:disabled, .secondary:disabled { cursor: not-allowed; opacity: 0.55; }
   .secondary:hover:not(:disabled) { border-color: var(--color-accent); }
   .primary:focus-visible, .secondary:focus-visible, .back-link:focus-visible, tbody :global(select:focus-visible) { outline: 3px solid var(--color-focus-ring); outline-offset: 2px; }
-  #swap { margin-bottom: 14px; }
   .balance-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
   .balance-form label { display: grid; flex: 1 1 170px; gap: 7px; color: var(--color-text-primary); font-size: 0.78rem; font-weight: 600; }
   .balance-form input { width: 100%; min-width: 0; height: 43px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-input); color: var(--color-text-primary); color-scheme: dark; font: inherit; }
@@ -591,13 +857,14 @@ import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
   @media (max-width: 640px) {
     .panel { padding: 18px 15px; }
     .table-scroll { max-height: none; border: 0; }
-    table, tbody { display: block; }
+    .table-scroll:has(.sample) { border: 1px solid var(--color-border); }
+    table:not(.sample), table:not(.sample) tbody { display: block; }
     thead, thead tr { display: block; }
     thead th:not(:first-child) { display: none; }
     thead th:first-child { display: block; padding: 6px 12px 10px; background: none; }
     thead th:first-child::after { margin-left: 10px; content: 'Select all'; vertical-align: 4px; }
-    tbody :global(tr) { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 6px 10px; margin-bottom: 10px; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
-    tbody :global(td) { padding: 0; border: 0; }
+    #review-rows :global(tr) { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 6px 10px; margin-bottom: 10px; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+    #review-rows :global(td) { padding: 0; border: 0; }
     tbody :global(.tick) { grid-row: 1 / 4; }
     tbody :global(.description) { grid-column: 2; grid-row: 1; }
     tbody :global(.amount) { grid-column: 3; grid-row: 1; }

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  decodeStatement,
   findDuplicates,
   readStatement,
+  shopKey,
   suggestCategory,
 } from '../src/lib/bankStatement';
+import { decodeStatement } from '../src/lib/statementFile';
 import { transactionsToCsv } from '../src/lib/transactionsCsv';
 
 const REVOLUT = [
@@ -125,12 +126,12 @@ describe('readStatement', () => {
 
   it.each([
     ['', /empty/],
-    ['hello\nworld', /date and an amount/],
+    ['hello\nworld', /a date and an amount/],
     ['%PDF-1.7 abc', /PDF/],
-    ['PK\u0003\u0004abc', /Excel/],
     ['Date,Description,Amount', /no transactions/],
-    ['Date,Description,Amount (GBP)\n01/12/2026,A,-1.00', /euro/],
-    ['Date,Description,Amount,Currency\n01/12/2026,A,-1.00,GBP', /euro/],
+    ['Date,Description,Amount (GBP)\n01/12/2026,A,-1.00', /GBP/],
+    ['Date,Description,Amount\n01/12/2026,A,-£1.00', /GBP/],
+    ['Date,Description,Amount,Currency\n01/12/2026,A,-1.00,GBP', /GBP/],
   ])('explains why it cannot use %j', (text, message) => {
     expect(() => readStatement(text)).toThrow(message);
   });
@@ -171,6 +172,10 @@ describe('suggestCategory', () => {
     expect(suggestCategory(expense('Tesco stores 3333'), before)).toBe('Pets');
     expect(suggestCategory(income('Tesco stores 3333'), before)).toBe('Other');
   });
+});
+
+it('sees the same shop behind Bank of Ireland’s daily prefix', () => {
+  expect(shopKey('POS04DEC TESCO STORES 12')).toBe(shopKey('POSC28JAN TESCO STORES 99'));
 });
 
 describe('findDuplicates', () => {

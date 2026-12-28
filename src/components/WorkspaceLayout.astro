@@ -17,6 +17,11 @@ const { activePage } = Astro.props;
   </div>
 </div>
 
+<script>
+  // Lets Android share a bank statement to UniBudget. See public/sw.js.
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+</script>
+
 <style>
   :global(html.workspace-page) {
     scrollbar-gutter: stable;

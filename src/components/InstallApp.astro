@@ -1,0 +1,96 @@
+---
+// Adds UniBudget to the home screen. Chrome and Edge can do it from the button;
+// everywhere else the button opens the steps for the person's device.
+const guides = [
+  {
+    id: 'ios',
+    name: 'iPhone or iPad',
+    steps: [
+      'Open UniBudget in Safari.',
+      'Tap the Share button (a square with an arrow). If you cannot see it, tap ••• first.',
+      'Scroll down and tap Add to Home Screen. You may need to tap More first.',
+      'Tap Add.',
+    ],
+  },
+  {
+    id: 'android',
+    name: 'Android',
+    steps: [
+      'Open UniBudget in Chrome.',
+      'Tap the ⋮ menu at the top right.',
+      'Tap Add to Home screen, then Install.',
+    ],
+  },
+  {
+    id: 'computer',
+    name: 'Computer',
+    steps: [
+      'In Chrome or Edge, click the install icon at the right of the address bar.',
+      'In Safari on a Mac, open the File menu and choose Add to Dock.',
+    ],
+  },
+];
+---
+
+<div id="install-app" class="install">
+  <p id="install-text">
+    It opens full screen like an app and always stays up to date. On Android you can also share a bank statement
+    straight to it.
+  </p>
+  <button id="install-button" type="button">Add to home screen</button>
+  <p id="install-status" role="status"></p>
+  <div id="install-steps" hidden>
+    {guides.map((guide) => (
+      <details name="install-guide" data-device={guide.id}>
+        <summary>{guide.name}</summary>
+        <ol>{guide.steps.map((step) => <li>{step}</li>)}</ol>
+      </details>
+    ))}
+  </div>
+</div>
+
+<script>
+  import { deviceKind, isInstalled, onInstallReady, promptInstall } from '../lib/installApp';
+
+  const button = document.getElementById('install-button') as HTMLButtonElement;
+  const status = document.getElementById('install-status') as HTMLParagraphElement;
+  const steps = document.getElementById('install-steps') as HTMLDivElement;
+
+  function showSteps(): void {
+    steps.hidden = false;
+    const mine = steps.querySelector<HTMLDetailsElement>(`[data-device="${deviceKind()}"]`);
+    if (mine) {
+      steps.prepend(mine);
+      mine.open = true;
+    }
+  }
+  function showInstalled(): void {
+    button.hidden = true;
+    steps.hidden = true;
+    status.textContent = 'UniBudget is on your home screen.';
+  }
+
+  if (isInstalled()) showInstalled();
+  else {
+    button.addEventListener('click', async () => {
+      const answer = await promptInstall();
+      if (answer === 'accepted') showInstalled();
+      else if (answer === 'unavailable') showSteps();
+    });
+    // Without the browser's own prompt, the steps are what the button leads to.
+    onInstallReady((ready) => {
+      button.textContent = ready ? 'Add to home screen' : 'Show me how to add it';
+    });
+  }
+</script>
+
+<style>
+  .install p { margin: 0 0 14px; color: var(--color-text-secondary); font-size: 0.85rem; line-height: 1.55; }
+  .install #install-status:empty { display: none; }
+  .install button { min-height: 43px; padding: 0 16px; border: 1px solid rgba(165, 192, 255, 0.62); border-radius: var(--radius-sm); background: linear-gradient(135deg, #5a80d6, #466fc1); color: #fff; cursor: pointer; font: inherit; font-size: 0.82rem; font-weight: 700; }
+  .install button:focus-visible, .install summary:focus-visible { outline: 3px solid var(--color-focus-ring); outline-offset: 2px; }
+  #install-steps { margin-top: 16px; }
+  .install details { border-top: 1px solid var(--color-border); }
+  .install summary { padding: 11px 0; color: var(--color-text-primary); cursor: pointer; font-size: 0.88rem; font-weight: 600; }
+  .install ol { margin: 0 0 14px; padding-left: 22px; color: var(--color-text-secondary); font-size: 0.86rem; line-height: 1.7; }
+</style>

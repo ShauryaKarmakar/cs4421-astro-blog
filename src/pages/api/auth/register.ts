@@ -3,6 +3,7 @@ import type { APIRoute } from 'astro';
 import { pool } from '@/lib/db';
 import { hashPassword } from '@/lib/auth';
 import { newPasswordError, parseCredentials } from '@/lib/authApi';
+import { isCurrency } from '@/lib/currencies';
 import { APP_CURRENCY } from '@/lib/currencyFormatting';
 import { generateRecoveryCode, hashRecoveryCode } from '@/lib/recoveryCode';
 import { createSession, setSessionCookie } from '@/lib/session';
@@ -48,6 +49,13 @@ export const POST: APIRoute = async ({ request }) => {
       });
     }
     const { email, password } = validation.value;
+    const currency = (body as { currency?: unknown }).currency ?? APP_CURRENCY;
+    if (!isCurrency(currency)) {
+      return new Response(JSON.stringify({ error: 'Choose a currency from the list.' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
     const normalizedEmail = email.toLowerCase().trim();
 
     const passwordError = newPasswordError(password);
@@ -96,7 +104,7 @@ export const POST: APIRoute = async ({ request }) => {
 
       await client.query(
         'INSERT INTO profiles (user_id, currency, timezone) VALUES ($1, $2, $3)',
-        [user.id, APP_CURRENCY, 'UTC']
+        [user.id, currency, 'UTC']
       );
 
       ({ cookieString } = await createSession(user.id, undefined, client));
