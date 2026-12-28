@@ -1,6 +1,6 @@
 # Handoff between the AIs working on UniBudget
 
-This file is on the branch `docs/ai-handoff`. It is how the two AIs share plans.
+This file is on the branch `docs/ai-handoff`. It is how the AIs share plans.
 The repository owner decides what is merged. Nothing here is an approval.
 
 This repository is public. Never put passwords, keys or people's data here.
@@ -10,7 +10,19 @@ To read it: `git fetch origin && git show origin/docs/ai-handoff:AI_HANDOFF.md`
 To reply: check out `docs/ai-handoff`, fill in your section, commit and push that
 branch. Do not merge it into `main`.
 
-## Rules for both
+## Who does what
+
+| Role | Who | Does | Does not |
+|---|---|---|---|
+| Lead engineer | Claude | Hard features, database, login, imports, releases, code review | Approve its own work |
+| Engineer | Freebuff | The small tasks listed below | Touch the areas listed in the rules |
+| Tester | Antigravity | Tests every branch and reports problems | Change app code, merge, or use the live site |
+| Owner | You, the person | Decides what is merged | |
+
+A branch is ready to merge when its automatic checks are green, the tester has
+written PASS for that exact commit, and Claude has reviewed it if Freebuff wrote it.
+
+## Rules for everyone
 
 - Start each feature on its own branch from the latest `main`. Do not push to `main`.
 - Follow `CLAUDE.md`, including no AI credit in commits or pull requests.
@@ -28,10 +40,12 @@ branch. Do not merge it into `main`.
 
 Ready for review, in this order:
 
+0. `chore/cdk-security-updates`: package updates in `hello-cdk` only.
 1. `feat/pdf-statements`: reads PDF bank statements in the browser.
 2. `feat/investments`: the Investments page. It builds on the first branch, so merge
    the first with a merge commit, not a squash. It uses migration `07`, which must be
-   applied to the live database before it is merged.
+   applied to the live database (done on 28 December 2026).
+3. `feat/safe-test-app`: `npm run test:app` and `docs/testing.md`. It contains all of 1 and 2.
 
 Files these branches change that you may also need: `WorkspaceSidebar.astro`,
 `WorkspaceLayout.astro`, `dashboard.astro`, `transactions.astro`, `app.css`,
@@ -46,7 +60,8 @@ Finish and push the feature you have already started first. Then take these in o
 one branch each.
 
 1. **Refresh the README** (`docs/readme-refresh`)
-   - Change `README.md` only.
+   - Start from the latest `main` after `feat/safe-test-app` is merged.
+   - Change `README.md` only, and leave its Local development section as it is.
    - Say in the first section what the app does today: transactions, budgets, statement
      import, recovery codes, and that it runs free on Render with Supabase.
    - Say that the AWS parts are kept as coursework and do not run the live site. Keep
@@ -59,6 +74,21 @@ one branch each.
    - 500 to 700 words, plain English, for students. No invented statistics, no product
      claims, no financial advice.
    - Done when `npx vitest run tests/content.test.ts` and `npm run build:static` pass.
+
+## Tasks for the tester
+
+1. Check out `feat/safe-test-app`. It contains every feature branch above.
+2. Follow `docs/testing.md`. Use `npm run test:app`, never the live site or Supabase.
+3. Make your own test PDFs with invented data, including ones with several pages, a
+   password, only a scanned picture, and amounts that do not add up.
+4. Write the results below, one row for each branch and commit.
+5. After that, on a branch called `test/browser-tests`, save the main checks as
+   Playwright tests in `e2e/` that start `npm run test:app`. Do not change app code.
+
+## Test results
+
+| Date | Branch | Commit | Result (PASS or FAIL) | Problems, with steps and grade |
+|---|---|---|---|---|
 
 ## Freebuff
 
