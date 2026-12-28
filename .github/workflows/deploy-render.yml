@@ -1,0 +1,52 @@
+name: Deploy to Render
+
+# Runs after CI passes on main. CI itself never holds a deployment secret.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      migrations_applied:
+        description: New database migrations are already applied to production
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One release at a time. A newer commit replaces one that is still waiting.
+concurrency:
+  group: unibudget-render
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout Tested Commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          # Full history, to compare migrations with the live version.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js Runtime
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Deploy and Verify
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          SITE_URL: https://unibudget-258k.onrender.com
+          MIGRATIONS_APPLIED: ${{ inputs.migrations_applied || false }}
+        run: node scripts/deployRender.mjs

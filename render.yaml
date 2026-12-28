@@ -12,8 +12,8 @@ services:
     dockerfilePath: ./dockerfile
     # Liveness only, so a paused Supabase project does not fail a deploy.
     healthCheckPath: /api/live
-    # Not checksPass: the old AWS blog workflow runs on main and now fails.
-    autoDeployTrigger: commit
+    # GitHub Actions deploys after CI passes: .github/workflows/deploy-render.yml
+    autoDeployTrigger: "off"
     envVars:
       - key: PGHOST
         sync: false

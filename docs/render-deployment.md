@@ -27,6 +27,20 @@ If the Supabase project was deleted, create a new free project and run
 `scripts/migrate.mjs` from a local machine first, as described in the README.
 The migration also sets the `unibudget_app` password.
 
+## Automatic deployment
+
+Every push to `main` runs the `CI` workflow. When it passes, `Deploy to Render`
+releases that exact commit, waits until `/api/live` reports it, and checks
+`/api/health` and `/login`. If anything fails, the workflow turns red.
+
+One-time setup: in Render, copy *Settings > Deploy Hook*. In GitHub, open
+*Settings > Secrets and variables > Actions* and save it as a repository secret
+named `RENDER_DEPLOY_HOOK_URL`. Treat it like a password.
+
+A release that contains new files in `migrations/` stops before deploying. Apply
+the migration to production first, then run `Deploy to Render` by hand with
+"migrations applied" ticked.
+
 ## Limits of the free plans
 
 - Render stops the app after 15 idle minutes; the next visit takes about a

@@ -14,8 +14,12 @@ const livenessHeaders = {
   'Cache-Control': 'no-store',
 };
 
-export const GET: APIRoute = () =>
-  new Response(JSON.stringify({ status: 'ok' }), {
+// Render sets RENDER_GIT_COMMIT. The deployment workflow reads it here to prove
+// which version is live. The repository is public, so the value is not sensitive.
+export const GET: APIRoute = () => {
+  const commit = process.env.RENDER_GIT_COMMIT;
+  return new Response(JSON.stringify({ status: 'ok', ...(commit ? { commit } : {}) }), {
     status: 200,
     headers: livenessHeaders,
   });
+};
