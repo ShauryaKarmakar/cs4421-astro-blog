@@ -1,6 +1,6 @@
 ---
+import '../styles/app.css';
 import WorkspaceSidebar from '@/components/WorkspaceSidebar.astro';
-import WorkspaceAccount from '@/components/WorkspaceAccount.astro';
 
 interface Props {
   activePage: 'overview' | 'transactions' | 'budgets' | 'account';
@@ -11,10 +11,7 @@ const { activePage } = Astro.props;
 
 <div class="workspace-layout">
   <WorkspaceSidebar activePage={activePage} />
-  <div class="workspace-main">
-    <WorkspaceAccount />
-    <slot />
-  </div>
+  <slot />
 </div>
 
 <script>
@@ -22,56 +19,31 @@ const { activePage } = Astro.props;
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 </script>
 
-<style>
-  :global(html.workspace-page) {
+<style is:global>
+  html.workspace-page {
+    background: var(--color-page);
     scrollbar-gutter: stable;
   }
 
-  :global(body.auth-page.workspace-page) {
+  body.auth-page.workspace-page {
     display: block;
-    min-height: 100vh;
     padding: 0;
-    background:
-      radial-gradient(ellipse at 78% 8%, var(--ambient-blue), transparent 42rem),
-      radial-gradient(ellipse at 4% 76%, var(--ambient-violet), transparent 36rem),
-      linear-gradient(145deg, #090d16, #0a101a 55%, #090d15),
-      var(--color-page);
+    /* Undoes the centring that suits the login page. */
+    place-items: normal;
   }
 
   .workspace-layout {
-    position: relative;
-    isolation: isolate;
     display: grid;
-    width: 100%;
-    min-width: 0;
     min-height: 100vh;
-    grid-template-columns: var(--workspace-sidebar-width) minmax(0, 1fr);
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   }
 
-  .workspace-layout::before {
-    position: fixed;
-    z-index: -1;
-    top: -24rem;
-    right: -12rem;
-    width: 52rem;
-    height: 52rem;
-    border-radius: 50%;
-    background: radial-gradient(circle, var(--ambient-blue), transparent 68%);
-    content: '';
-    pointer-events: none;
-  }
-
-  .workspace-main {
-    min-width: 0;
-  }
-
-  :global(main.workspace-content) {
-    box-sizing: border-box;
+  .auth-page main.workspace-content {
     width: 100%;
     min-width: 0;
-    max-width: var(--workspace-content-max-width);
+    max-width: calc(1080px + 2 * var(--gutter));
     margin: 0 auto;
-    padding: 0 var(--workspace-content-gutter) 24px;
+    padding: 36px var(--gutter) 48px;
   }
 
   @media (max-width: 720px) {
@@ -79,14 +51,8 @@ const { activePage } = Astro.props;
       display: block;
     }
 
-    :global(main.workspace-content) {
-      padding: 18px var(--workspace-content-gutter) 22px;
-    }
-  }
-
-  @media (max-width: 480px) {
-    :global(main.workspace-content) {
-      padding: 18px var(--workspace-content-gutter) 18px;
+    .auth-page main.workspace-content {
+      padding: 20px 16px calc(var(--tabbar-height) + 32px + env(safe-area-inset-bottom));
     }
   }
 </style>

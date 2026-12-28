@@ -1,4 +1,5 @@
 ---
+import '../styles/app.css';
 import BaseHead from '@/components/BaseHead.astro';
 import CurrencySelect from '@/components/CurrencySelect.astro';
 import RecoveryCodeBox from '@/components/RecoveryCodeBox.astro';
@@ -13,20 +14,19 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
   <body class="auth-page">
     <main class="auth-shell">
       <a class="brand" href="/" aria-label="UniBudget home">
-        <span class="brand-mark" aria-hidden="true">u</span>
+        <img src="/favicon.svg" alt="" width="32" height="32" />
         <span>UniBudget</span>
       </a>
 
       <section class="auth-card" aria-labelledby="auth-title">
         <div id="register-start">
         <div class="auth-intro">
-          <p class="auth-eyebrow">A clearer view of your money</p>
-          <h1 id="auth-title">Make room for what matters.</h1>
-          <p class="auth-subtitle">Create your account to get started with UniBudget.</p>
+          <h1 id="auth-title">Create your account</h1>
+          <p class="auth-subtitle">It is free, and takes about a minute.</p>
         </div>
 
         <form id="registerForm" class="auth-form">
-          <div class="form-group">
+          <div class="field">
             <label for="email">Email address</label>
             <input
               type="email"
@@ -38,7 +38,7 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
               required
             />
           </div>
-          <div class="form-group">
+          <div class="field">
             <label for="password">Password</label>
             <input
               type="password"
@@ -50,16 +50,16 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
               required
             />
           </div>
-          <div class="form-group">
+          <div class="field">
             <label for="currency">Currency you use</label>
             <CurrencySelect id="currency" selected={APP_CURRENCY} />
           </div>
-          <button class="auth-submit" type="submit">Create account</button>
-          <p id="auth-error" class="auth-error" role="alert" aria-live="polite"></p>
+          <button class="button-primary button-block" type="submit">Create account</button>
+          <p id="auth-error" class="message error" role="alert" aria-live="polite"></p>
         </form>
 
         <p class="auth-switch">
-          Already have an account? <a href="/login">Sign in</a>
+          Already have an account? <a href="/login">Log in</a>
         </p>
         </div>
 
@@ -68,7 +68,6 @@ import { APP_CURRENCY } from '@/lib/currencyFormatting';
           continueHref="/dashboard"
           continueLabel="I have saved it, go to my dashboard"
         />
-        <p class="auth-footnote">Your personal finances, thoughtfully organized.</p>
       </section>
     </main>
 

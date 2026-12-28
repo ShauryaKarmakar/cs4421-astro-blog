@@ -10,11 +10,12 @@ import { pool } from '@/lib/db';
 const userId = Astro.locals.userId;
 if (!userId) return Astro.redirect('/login', 303);
 
-const result = await pool.query<{ has_code: boolean }>(
-  'SELECT recovery_code_hash IS NOT NULL AS has_code FROM users WHERE id = $1',
+const result = await pool.query<{ email: string; has_code: boolean }>(
+  'SELECT email, recovery_code_hash IS NOT NULL AS has_code FROM users WHERE id = $1',
   [userId],
 );
 const currency = await getAccountCurrency(userId);
+const email = result.rows[0]?.email;
 const hasCode = result.rows[0]?.has_code ?? false;
 ---
 
@@ -26,68 +27,69 @@ const hasCode = result.rows[0]?.has_code ?? false;
   <body class="auth-page workspace-page account-page">
     <WorkspaceLayout activePage="account">
       <main class="workspace-content">
-        <header class="account-header">
-          <p class="eyebrow">YOUR ACCOUNT</p>
-          <h1>Account</h1>
-          <p>Keep your account secure, and make sure you can always get back in.</p>
+        <header class="page-heading">
+          <div>
+            <h1>Account</h1>
+            <p class="muted">Logged in as {email}</p>
+          </div>
         </header>
 
-        <section class="account-panel" aria-labelledby="code-title">
-          <div id="code-start">
+        <section class="panel" aria-labelledby="code-title">
+          <div id="code-start" class="setting">
             <h2 id="code-title">Recovery code</h2>
-            <p>
+            <p class="muted">
               {hasCode
                 ? 'You already have a recovery code. Create a new one if you have lost it. The old one will stop working.'
                 : 'You do not have a recovery code yet. Without one, you cannot get back in if you forget your password.'}
             </p>
             <form id="codeForm" class="auth-form">
-              <div class="form-group">
+              <div class="field">
                 <label for="password">Current password</label>
                 <input type="password" id="password" name="password" autocomplete="current-password" aria-describedby="code-error" required />
               </div>
-              <button class="auth-submit" type="submit">
+              <button class="button-secondary" type="submit">
                 {hasCode ? 'Create a new code' : 'Create my recovery code'}
               </button>
-              <p id="code-error" class="auth-error" role="alert" aria-live="polite"></p>
+              <p id="code-error" class="message error" role="alert" aria-live="polite"></p>
             </form>
           </div>
           <RecoveryCodeBox heading="Your recovery code" continueHref="/dashboard" continueLabel="I have saved it" />
         </section>
 
-        <section class="account-panel" aria-labelledby="currency-title">
+        <section class="panel setting" aria-labelledby="currency-title">
           <h2 id="currency-title">Currency</h2>
-          <p class="panel-intro">The currency your amounts are shown in. Changing it does not convert amounts you have already saved.</p>
+          <p class="muted">The currency your amounts are shown in. Changing it does not convert amounts you have already saved.</p>
           <form id="currencyForm" class="auth-form">
-            <div class="form-group">
+            <div class="field">
               <label for="currency">Currency</label>
               <CurrencySelect id="currency" selected={currency} />
             </div>
-            <button class="auth-submit" type="submit">Save currency</button>
-            <p id="currency-error" class="auth-error" role="alert"></p>
-            <p id="currency-success" class="password-success" role="status"></p>
+            <button class="button-secondary" type="submit">Save currency</button>
+            <p id="currency-error" class="message error" role="alert"></p>
+            <p id="currency-success" class="message success" role="status"></p>
           </form>
         </section>
 
-        <section id="install" class="account-panel" aria-labelledby="install-title">
+        <section id="install" class="panel" aria-labelledby="install-title">
           <h2 id="install-title">UniBudget on your home screen</h2>
           <InstallApp />
         </section>
 
-        <section class="account-panel" aria-labelledby="password-title">
+        <section class="panel setting" aria-labelledby="password-title">
           <h2 id="password-title">Change password</h2>
-          <p class="panel-intro">You stay logged in here. Any other device is signed out.</p>
+          <p class="muted">You stay logged in here. Any other device is signed out.</p>
           <form id="passwordForm" class="auth-form">
-            <div class="form-group">
+            <div class="field">
               <label for="currentPassword">Current password</label>
               <input type="password" id="currentPassword" name="currentPassword" autocomplete="current-password" aria-describedby="password-error" required />
             </div>
-            <div class="form-group">
+            <div class="field">
               <label for="newPassword">New password</label>
               <input type="password" id="newPassword" name="newPassword" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" aria-describedby="password-error" required />
             </div>
-            <button class="auth-submit" type="submit">Change password</button>
-            <p id="password-error" class="auth-error" role="alert" aria-live="polite"></p>
-            <p id="password-success" class="password-success" role="status"></p>
+            <button class="button-secondary" type="submit">Change password</button>
+            <p id="password-error" class="message error" role="alert" aria-live="polite"></p>
+            <p id="password-success" class="message success" role="status"></p>
           </form>
         </section>
       </main>
@@ -197,56 +199,53 @@ const hasCode = result.rows[0]?.has_code ?? false;
 </html>
 
 <style>
-  .account-header {
-    margin-bottom: 25px;
+  main.workspace-content {
+    display: grid;
+    align-content: start;
+    gap: 16px;
   }
 
-  .eyebrow {
-    margin: 0 0 9px;
-    color: var(--color-accent-hover);
-    font-size: 0.68rem;
-    font-weight: 700;
-    letter-spacing: 0.12em;
+  .page-heading {
+    margin-bottom: 8px;
   }
 
-  .account-header h1 {
-    margin: 0 0 8px;
+  .page-heading p {
+    overflow-wrap: anywhere;
   }
 
-  .account-header p:last-child,
-  .account-panel p {
-    color: var(--color-text-secondary);
+  .setting {
+    display: grid;
+    align-content: start;
+    gap: 6px 48px;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .account-panel {
-    box-sizing: border-box;
-    max-width: 520px;
-    padding: 24px;
-    border: 1px solid var(--glass-border);
-    border-radius: var(--radius-lg);
-    background: var(--glass-surface);
+  .setting .auth-form {
+    max-width: 380px;
+    align-content: start;
+    justify-items: start;
+    margin-top: 14px;
   }
 
-  .account-panel h2 {
-    margin: 0 0 8px;
-    color: var(--color-text-primary);
-    font-size: 1.1rem;
+  .setting .field {
+    width: 100%;
   }
 
-  .account-panel + .account-panel {
-    margin-top: 16px;
+  #install h2 {
+    margin-bottom: 6px;
   }
 
-  .account-panel .password-success {
-    margin: 0;
-    color: var(--color-success);
-    font-size: 0.85rem;
-  }
+  /* The explanation sits beside its form when there is room. */
+  @media (min-width: 960px) {
+    .setting {
+      grid-template-rows: auto 1fr;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
+    }
 
-  .panel-intro,
-  #code-start > p {
-    margin: 0 0 20px;
-    font-size: 0.85rem;
-    line-height: 1.55;
+    .setting .auth-form {
+      grid-row: 1 / 3;
+      grid-column: 2;
+      margin: 0;
+    }
   }
 </style>

@@ -20,75 +20,90 @@ const currency = await getAccountCurrency(userId);
   <body class="auth-page workspace-page import-page">
     <WorkspaceLayout activePage="transactions">
       <main class="workspace-content">
-        <a class="back-link" href="/transactions">← Back to transactions</a>
-        <header class="intro">
-          <h1>Import a bank statement</h1>
-          <p>Add many transactions at once from a file you download from your bank.</p>
+        <header class="page-heading">
+          <div>
+            <a class="back-link" href="/transactions"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>Transactions</a>
+            <h1>Import a statement</h1>
+          </div>
+          <ol id="steps" class="steps" aria-label="Progress">
+            <li aria-current="step">Upload</li>
+            <li>Check</li>
+            <li>Done</li>
+          </ol>
         </header>
 
-        <section class="panel" aria-labelledby="choose-title">
-          <h2 id="choose-title">1. Get the file from your bank</h2>
-          <label class="bank-choice">Your bank
-            <select id="bank">
-              {BANK_GUIDES.map(({ id, name }) => <option value={id} selected={id === 'other'}>{name}</option>)}
-            </select>
-          </label>
-          {BANK_GUIDES.map(({ id, steps }) => (
-            <ol class="steps" data-bank={id} hidden={id !== 'other'}>
-              {steps.map((step) => <li>{step}</li>)}
-            </ol>
-          ))}
-          <p id="from-date" class="from-date" hidden></p>
-          <h2>2. Add it here</h2>
-          <label id="drop-zone" class="drop-zone">
-            <input id="statement-file" class="sr-only" type="file" accept=".csv,.txt,.tsv,.xlsx,.ofx,.qfx,.xls,text/csv" disabled />
-            <strong id="file-label">Loading…</strong>
-            <span>or drop it here</span>
-          </label>
-          <p id="file-error" class="message error" role="alert"></p>
-          <button id="switch-currency" class="secondary" type="button" hidden></button>
-          <p class="privacy">
-            <strong>Your file stays on this device.</strong> UniBudget never connects to your bank or asks for your
-            bank login. It saves only the date, amount, description and category of the transactions you add.
-            Account and card numbers are removed.
-          </p>
-        </section>
+        <div id="choose" class="choose">
+          <section class="panel" aria-labelledby="upload-title">
+            <h2 id="upload-title">Upload your statement</h2>
+            <p id="from-date" class="muted" hidden></p>
+            <label id="drop-zone" class="drop-zone">
+              <input id="statement-file" class="sr-only" type="file" accept=".csv,.txt,.tsv,.xlsx,.ofx,.qfx,.xls,text/csv" disabled />
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" /></svg>
+              <span id="file-label" class="button-primary">Loading…</span>
+              <span class="drop-hint">CSV, Excel or OFX file</span>
+            </label>
+            <p id="file-error" class="message error" role="alert"></p>
+            <button id="switch-currency" class="button-secondary" type="button" hidden></button>
+            <p class="privacy">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 2.9 8.2 7 10 4.1-1.8 7-5.5 7-10V6zM9 12l2.2 2.2L15.5 10" /></svg>
+              <span>Your file stays on this device. UniBudget never connects to your bank, and saves only the date, amount,
+              description and category of what you add.</span>
+            </p>
+          </section>
+
+          <section class="panel" aria-labelledby="guide-title">
+            <h2 id="guide-title">How to get your statement</h2>
+            <div class="field">
+              <label for="bank">Your bank</label>
+              <select id="bank">
+                {BANK_GUIDES.map(({ id, name }) => <option value={id} selected={id === 'other'}>{name}</option>)}
+              </select>
+            </div>
+            {BANK_GUIDES.map(({ id, steps }) => (
+              <ol class="guide" data-bank={id} hidden={id !== 'other'}>
+                {steps.map((step) => <li>{step}</li>)}
+              </ol>
+            ))}
+          </section>
+        </div>
 
         <section id="mapper" class="panel" aria-labelledby="mapper-title" hidden>
           <h2 id="mapper-title" tabindex="-1">Which column is which?</h2>
-          <p class="summary">These are the first lines of your file. Choose where each detail is.</p>
+          <p class="muted">These are the first lines of your file. Choose where each detail is.</p>
           <div class="table-scroll"><table class="sample"><tbody id="sample-rows"></tbody></table></div>
           <form id="mapper-form" class="mapper-form">
-            <label>Date <select name="date" required></select></label>
-            <label>Description <select name="description"></select></label>
-            <label>Amounts are in
+            <label class="field"><span class="label">Date</span> <select name="date" required></select></label>
+            <label class="field"><span class="label">Description</span> <select name="description"></select></label>
+            <label class="field"><span class="label">Amounts are in</span>
               <select name="layout">
                 <option value="one">One column</option>
                 <option value="two">Two columns: money out and money in</option>
               </select>
             </label>
-            <label data-layout="one">Amount <select name="amount"></select></label>
-            <label data-layout="two" hidden>Money out <select name="debit"></select></label>
-            <label data-layout="two" hidden>Money in <select name="credit"></select></label>
-            <label>Balance, if there is one <select name="balance"></select></label>
-            <button class="primary" type="submit">Read the file</button>
+            <label class="field" data-layout="one"><span class="label">Amount</span> <select name="amount"></select></label>
+            <label class="field" data-layout="two" hidden><span class="label">Money out</span> <select name="debit"></select></label>
+            <label class="field" data-layout="two" hidden><span class="label">Money in</span> <select name="credit"></select></label>
+            <label class="field"><span class="label">Balance, if there is one</span> <select name="balance"></select></label>
+            <p id="mapper-error" class="message error" role="alert"></p>
+            <div class="form-actions">
+              <button id="mapper-cancel" class="button-secondary" type="button">Cancel</button>
+              <button class="button-primary" type="submit">Continue</button>
+            </div>
           </form>
-          <p id="mapper-error" class="message error" role="alert"></p>
         </section>
 
         <section id="review" class="panel" aria-labelledby="review-title" hidden>
-          <h2 id="review-title" tabindex="-1">Check before adding</h2>
-          <p id="review-summary" class="summary"></p>
+          <h2 id="review-title" tabindex="-1">Check your transactions</h2>
+          <p id="review-summary" class="muted"></p>
           <ul id="review-notes" class="notes"></ul>
           <div class="fixes">
-            <button id="swap" class="secondary" type="button" hidden>These are payments, not income. Swap them</button>
-            <button id="swap-dates" class="secondary" type="button" hidden></button>
-            <button id="fix-columns" class="link-button" type="button">Something in the wrong place?</button>
+            <button id="swap" class="button-secondary" type="button" hidden>These are payments, not income</button>
+            <button id="swap-dates" class="button-secondary" type="button" hidden></button>
           </div>
-          <div id="views" class="views" role="group" aria-label="Which transactions to show"></div>
-          <p id="view-help" class="summary"></p>
-          <div class="table-scroll">
-            <table>
+          <div id="views" class="segments views" role="group" aria-label="Which transactions to show"></div>
+          <p id="view-help" class="message"></p>
+          <div>
+            <table class="review-table">
               <thead>
                 <tr>
                   <th scope="col"><input id="select-all" type="checkbox" aria-label="Select every transaction" /></th>
@@ -105,34 +120,38 @@ const currency = await getAccountCurrency(userId);
             <input id="use-balance" type="checkbox" />
             <span id="balance-choice-text"></span>
           </label>
-          <div class="actions">
+          <button id="fix-columns" class="button-quiet" type="button">Something in the wrong place?</button>
+          <div class="action-bar">
             <p id="import-status" class="message" role="status"></p>
-            <button id="cancel" class="secondary" type="button">Cancel</button>
-            <button id="import" class="primary" type="button">Add transactions</button>
+            <div class="form-actions">
+              <button id="cancel" class="button-secondary" type="button">Cancel</button>
+              <button id="import" class="button-primary" type="button">Add transactions</button>
+            </div>
           </div>
         </section>
 
-        <section id="done" class="panel" aria-labelledby="done-title" hidden>
+        <section id="done" class="panel done" aria-labelledby="done-title" hidden>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
           <h2 id="done-title" tabindex="-1"></h2>
-          <p id="done-text" class="summary" role="status"></p>
-          <div class="actions">
-            <button id="undo" class="secondary" type="button">Undo this import</button>
-            <a class="primary" href="/transactions">View transactions</a>
+          <p id="done-text" class="muted" role="status"></p>
+          <div class="form-actions">
+            <button id="undo" class="button-secondary" type="button">Undo this import</button>
+            <a class="button-primary" href="/transactions">View transactions</a>
           </div>
         </section>
 
-        <section class="panel" aria-labelledby="balance-title">
+        <section id="balance" class="panel" aria-labelledby="balance-title">
           <h2 id="balance-title">Bank balance</h2>
-          <p class="summary">How much is in your account now. It appears on your overview and does not change your totals.</p>
+          <p class="muted">How much is in your account now. It shows on your overview and does not change your totals.</p>
           <form id="balance-form" class="balance-form">
-            <label><span>Balance (<span id="balance-currency">{currency}</span>)</span>
+            <label class="field"><span class="label">Balance <span class="optional">(<span id="balance-currency">{currency}</span>)</span></span>
               <input id="balance-amount" type="number" step="0.01" min="-9999999999.99" max="9999999999.99" placeholder="0.00" required />
             </label>
-            <label>On this date
+            <label class="field"><span class="label">Date</span>
               <input id="balance-date" type="date" required />
             </label>
-            <button class="secondary" type="submit">Save balance</button>
-            <button id="balance-remove" class="secondary" type="button" hidden>Remove</button>
+            <button class="button-secondary" type="submit">Save balance</button>
+            <button id="balance-remove" class="button-quiet" type="button" hidden>Remove</button>
           </form>
           <p id="balance-status" class="message" role="status"></p>
         </section>
@@ -179,7 +198,7 @@ const currency = await getAccountCurrency(userId);
       const VIEWS: Record<View, { label: string; help: string }> = {
         check: { label: 'To check', help: 'UniBudget was not sure about the category of these. They are added as “Other” unless you change them.' },
         ready: { label: 'Ready', help: 'These have a category already. Have a quick look if you like.' },
-        out: { label: 'Not adding', help: 'Already in UniBudget, or moved between your own accounts. Tick any you do want.' },
+        out: { label: 'Skipped', help: 'Already in UniBudget, or moved between your own accounts. Tick any you do want.' },
         all: { label: 'All', help: '' },
       };
 
@@ -207,6 +226,18 @@ const currency = await getAccountCurrency(userId);
       const balanceDate = element<HTMLInputElement>('balance-date');
       const balanceRemove = element<HTMLButtonElement>('balance-remove');
       const balanceStatus = element('balance-status');
+
+      /** Shows one step at a time: 1 upload, 2 check, 3 done. */
+      function showStep(step: 1 | 2 | 3): void {
+        element('choose').hidden = step !== 1;
+        element('balance').hidden = step === 2;
+        [...element('steps').children].forEach((item, index) => {
+          item.toggleAttribute('data-done', index + 1 < step);
+          if (index + 1 === step) item.setAttribute('aria-current', 'step');
+          else item.removeAttribute('aria-current');
+        });
+        window.scrollTo({ top: 0 });
+      }
 
       let saved: SavedTransaction[] = [];
       let savedBalance: Balance | null = null;
@@ -295,7 +326,7 @@ const currency = await getAccountCurrency(userId);
             button.type = 'button';
             button.dataset.view = name;
             const total = name === 'all' ? rows.length : rows.filter((row) => row.view === name).length;
-            button.textContent = `${VIEWS[name].label} (${total})`;
+            button.textContent = `${VIEWS[name].label} ${total}`;
             button.setAttribute('aria-pressed', String(name === view));
             return button;
           }),
@@ -331,8 +362,7 @@ const currency = await getAccountCurrency(userId);
         );
         const dates = rows.map((row) => row.date).sort();
         element('review-summary').textContent =
-          `Found ${count(rows.length)} from ${showDate(dates[0])} to ${showDate(dates[dates.length - 1])}. ` +
-          'Untick anything you do not want.';
+          `${fileName}: ${count(rows.length)} from ${showDate(dates[0])} to ${showDate(dates[dates.length - 1])}. Untick anything you do not want.`;
         swapDates.hidden = !statement.dateOrderUnsure;
         swapDates.textContent = statement.monthFirst
           ? 'Dates look wrong? Read them as day/month'
@@ -381,7 +411,7 @@ const currency = await getAccountCurrency(userId);
             select.append(...names.map((option) => new Option(option, option)));
             select.value = row.chosenCategory;
             cell('category', select);
-            cell(`amount ${row.type}`, `${row.type === 'income' ? '+' : '−'}${formatCurrencyAmount(row.amount)}`);
+            cell(`amount money ${row.type}`, `${row.type === 'income' ? '+' : '−'}${formatCurrencyAmount(row.amount)}`);
             return line;
           }),
         );
@@ -392,12 +422,13 @@ const currency = await getAccountCurrency(userId);
       function closeReview(): void {
         review.hidden = true;
         mapper.hidden = true;
+        showStep(1);
         switchCurrency.hidden = true;
         statement = null;
         rows = [];
         reviewRows.replaceChildren();
         fileInput.value = '';
-        fileLabel.textContent = 'Choose a statement file';
+        fileLabel.textContent = 'Choose file';
       }
 
       async function openFile(file: File): Promise<void> {
@@ -444,6 +475,8 @@ const currency = await getAccountCurrency(userId);
         showLayout();
         mapperError.textContent = '';
         mapper.hidden = false;
+        review.hidden = true;
+        showStep(2);
         element('mapper-title').focus();
       }
 
@@ -466,7 +499,6 @@ const currency = await getAccountCurrency(userId);
           }
           statement = result;
           prepareRows(result.rows);
-          fileLabel.textContent = fileName;
           mapper.hidden = true;
           const { balance } = result;
           element('balance-choice').hidden = !balance;
@@ -478,11 +510,13 @@ const currency = await getAccountCurrency(userId);
           renderNotes();
           renderRows();
           review.hidden = false;
+          showStep(2);
           element('review-title').focus();
         } catch (error) {
           review.hidden = true;
           fileInput.value = '';
-          fileLabel.textContent = 'Choose a statement file';
+          fileLabel.textContent = 'Choose file';
+          showStep(1);
           if (error instanceof StatementError && error.table) {
             showMapper(error.table);
             // The first time, the heading says it all. After that, say what went wrong.
@@ -537,6 +571,7 @@ const currency = await getAccountCurrency(userId);
             `You can import the same file again safely: anything already added is spotted.${balanceNote}`;
           undoButton.hidden = false;
           done.hidden = false;
+          showStep(3);
           element('done-title').focus();
         } catch (error) {
           // Some may have been saved, even if the answer was lost. Look again before a retry.
@@ -709,12 +744,18 @@ const currency = await getAccountCurrency(userId);
         // A few days' overlap catches payments the bank was still processing.
         const from = new Date(new Date(`${latest}T00:00:00Z`).getTime() - 4 * 86_400_000).toISOString().slice(0, 10);
         element('from-date').textContent =
-          `Your latest transaction here is from ${showDate(latest)}, so choose dates from ${showDate(from)}. Repeats are spotted for you.`;
+          `Your latest transaction here is from ${showDate(latest)}, so export from ${showDate(from)}. Repeats are spotted for you.`;
         element('from-date').hidden = false;
       }
 
       importButton.addEventListener('click', () => void runImport());
       cancelButton.addEventListener('click', closeReview);
+      element('mapper-cancel').addEventListener('click', () => {
+        if (statement) {
+          mapper.hidden = true;
+          review.hidden = false;
+        } else closeReview();
+      });
       undoButton.addEventListener('click', () => void undoImport());
 
       async function changeBalance(method: 'PUT' | 'DELETE'): Promise<void> {
@@ -739,7 +780,7 @@ const currency = await getAccountCurrency(userId);
 
       showBalance(null);
       fileInput.disabled = false;
-      fileLabel.textContent = 'Choose a statement file';
+      fileLabel.textContent = 'Choose file';
       void takeSharedFile().then((file) => {
         if (file) return openFile(file);
         return loadSaved().then(showFromDate).catch(() => {});
@@ -758,118 +799,466 @@ const currency = await getAccountCurrency(userId);
 </html>
 
 <style>
-  .back-link { color: var(--color-text-secondary); font-size: 0.85rem; text-decoration: none; }
-  .back-link:hover { color: var(--color-accent-hover); }
-  .intro { margin: 26px 0 24px; }
-  h1 { margin: 0; color: var(--color-text-primary); font-size: clamp(1.8rem, 5vw, 2.5rem); font-weight: 600; letter-spacing: -0.04em; line-height: 1.15; }
-  .intro p { margin: 10px 0 0; color: var(--color-text-secondary); }
-  .panel {
-    margin-bottom: 20px;
-    padding: 24px;
-    border: 1px solid var(--glass-border);
-    border-radius: var(--radius-lg);
-    background: linear-gradient(150deg, var(--glass-surface-strong), var(--glass-surface));
-    box-shadow: var(--glass-shadow);
+  main.workspace-content {
+    display: grid;
+    align-content: start;
+    gap: 16px;
   }
-  h2 { margin: 0 0 8px; color: var(--color-text-primary); font-size: 1.15rem; font-weight: 600; outline: none; }
-  .steps { margin: 0 0 18px; padding-left: 20px; color: var(--color-text-secondary); font-size: 0.88rem; line-height: 1.7; }
-  .bank-choice, .mapper-form label { display: grid; gap: 7px; color: var(--color-text-primary); font-size: 0.8rem; font-weight: 600; }
-  .bank-choice { max-width: 340px; margin: 14px 0; }
-  .bank-choice select, .mapper-form select { width: 100%; min-width: 0; height: 43px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-input); color: var(--color-text-primary); font: inherit; }
-  .bank-choice select:focus-visible, .mapper-form select:focus-visible, .link-button:focus-visible, .views :global(button:focus-visible) { outline: 3px solid var(--color-focus-ring); outline-offset: 2px; }
-  .from-date { margin: 0 0 18px; padding: 11px 14px; border-left: 3px solid var(--color-accent); background: var(--color-accent-soft); color: var(--color-text-primary); font-size: 0.86rem; line-height: 1.5; }
-  .drop-zone { margin-top: 12px; }
-  .mapper-form { display: grid; align-items: end; gap: 14px; margin-top: 16px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
-  .sample :global(td) { white-space: nowrap; }
-  .fixes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
-  .link-button { padding: 6px 0; border: 0; background: none; color: var(--color-accent-hover); cursor: pointer; font: inherit; font-size: 0.82rem; text-decoration: underline; }
-  .views { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-  .views :global(button) { min-height: 38px; padding: 0 14px; border: 1px solid var(--color-border-strong); border-radius: 999px; background: transparent; color: var(--color-text-secondary); cursor: pointer; font: inherit; font-size: 0.82rem; font-weight: 600; }
-  .views :global(button[aria-pressed='true']) { border-color: var(--color-accent); background: var(--color-accent-soft); color: var(--color-text-primary); }
-  #view-help:empty { display: none; }
-  .steps strong, .privacy strong { color: var(--color-text-primary); }
+
+  .page-heading {
+    align-items: flex-end;
+    margin-bottom: 8px;
+  }
+
+  .back-link {
+    display: inline-flex;
+    min-height: 32px;
+    align-items: center;
+    gap: 2px;
+    margin-left: -5px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .steps {
+    display: flex;
+    margin: 0;
+    padding: 0 0 4px;
+    counter-reset: step;
+    gap: 22px;
+    list-style: none;
+  }
+
+  .steps li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--color-text-muted);
+    counter-increment: step;
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+
+  .steps li::before {
+    display: grid;
+    width: 26px;
+    height: 26px;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--color-surface-raised);
+    content: counter(step);
+    font-size: 0.8125rem;
+  }
+
+  .steps li[aria-current] {
+    color: var(--color-text-primary);
+  }
+
+  .steps li[aria-current]::before {
+    background: var(--color-accent);
+    color: #fff;
+  }
+
+  .steps li[data-done]::before {
+    background: rgba(62, 207, 142, 0.16);
+    color: var(--color-success);
+    content: '✓';
+  }
+
+  .choose {
+    display: grid;
+    align-items: start;
+    gap: 16px;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  .choose > .panel,
+  #review,
+  #mapper,
+  #balance {
+    display: grid;
+    align-content: start;
+    gap: 14px;
+  }
+
+  h2 {
+    outline: none !important;
+  }
+
   .drop-zone {
     display: grid;
     justify-items: center;
-    gap: 4px;
-    padding: 28px 16px;
-    border: 2px dashed var(--color-border-strong);
-    border-radius: var(--radius-md);
+    gap: 12px;
+    padding: 34px 16px 28px;
+    border: 1.5px dashed var(--color-border-strong);
+    border-radius: 14px;
     background: var(--color-surface-input);
-    color: var(--color-text-secondary);
     cursor: pointer;
-    font-size: 0.8rem;
+  }
+
+  .drop-zone:hover,
+  .drop-zone.over {
+    border-color: var(--color-accent);
+  }
+
+  .drop-zone:has(:focus-visible) {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 3px;
+  }
+
+  .drop-zone .icon {
+    width: 32px;
+    height: 32px;
+    color: var(--color-accent-text);
+  }
+
+  .drop-hint {
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
+  }
+
+  .auth-page .privacy {
+    display: flex;
+    gap: 10px;
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
+  }
+
+  .privacy .icon {
+    color: var(--color-success);
+  }
+
+  #switch-currency,
+  #fix-columns {
+    justify-self: start;
+  }
+
+  #fix-columns {
+    margin-left: -12px;
+  }
+
+  .guide {
+    display: grid;
+    margin: 0;
+    padding-left: 22px;
+    gap: 8px;
+    color: var(--color-text-secondary);
+    font-size: 0.9375rem;
+  }
+
+  .guide li::marker {
+    color: var(--color-text-primary);
+    font-weight: 600;
+  }
+
+  .notes {
+    margin: 0;
+    padding-left: 20px;
+    color: var(--color-text-secondary);
+    font-size: 0.9375rem;
+  }
+
+  .notes:empty,
+  .fixes:not(:has(> :not([hidden]))) {
+    display: none;
+  }
+
+  .fixes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .views {
+    max-width: 620px;
+  }
+
+  .table-scroll {
+    overflow-x: auto;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+  }
+
+  .sample :global(td) {
+    padding: 9px 14px;
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+
+  .sample :global(tr + tr td) {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .mapper-form {
+    display: grid;
+    align-items: end;
+    gap: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+
+  .mapper-form .message,
+  .mapper-form .form-actions {
+    grid-column: 1 / -1;
+  }
+
+  .form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  th {
+    padding: 0 14px 10px 0;
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  th.amount,
+  #review-rows :global(.amount) {
+    padding-right: 0;
+    text-align: right;
+  }
+
+  th input,
+  #review-rows :global(.tick input) {
+    display: block;
+  }
+
+  #review-rows :global(td) {
+    padding: 8px 14px 8px 0;
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-secondary);
+    font-size: 0.9375rem;
+  }
+
+  #review-rows :global(.tick) {
+    width: 34px;
+  }
+
+  #review-rows :global(.date) {
+    width: 124px;
+    white-space: nowrap;
+  }
+
+  #review-rows :global(.category) {
+    width: 210px;
+  }
+
+  #review-rows :global(.name) {
+    color: var(--color-text-primary);
+    font-size: 1rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  #review-rows :global(.amount) {
+    color: var(--color-text-primary);
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  #review-rows :global(.amount.income) {
+    color: var(--color-success);
+  }
+
+  #review-rows :global(.tag) {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--color-surface-raised);
+    font-size: 0.8125rem;
+    white-space: nowrap;
+  }
+
+  #review-rows :global(tr.unchosen :is(.name, .amount, .date)) {
+    opacity: 0.55;
+  }
+
+  .balance-choice {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: var(--color-surface-input);
+    cursor: pointer;
+  }
+
+  /* Stays in view, so a long list never hides the button that finishes the job. */
+  .action-bar {
+    position: sticky;
+    z-index: 5;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 16px;
+    margin: 0 -24px -24px;
+    padding: 14px 24px;
+    border-top: 1px solid var(--color-border);
+    border-radius: 0 0 var(--radius-panel) var(--radius-panel);
+    background: var(--color-surface);
+  }
+
+  .action-bar .message {
+    flex: 1;
+  }
+
+  .done {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    padding: 44px 24px;
     text-align: center;
   }
-  .drop-zone strong { max-width: 100%; overflow-wrap: anywhere; color: var(--color-accent-hover); font-size: 1rem; }
-  .drop-zone:hover, .drop-zone.over { border-color: var(--color-accent); }
-  .drop-zone:focus-within { outline: 3px solid var(--color-focus-ring); outline-offset: 3px; }
-  .privacy, .summary { color: var(--color-text-secondary); font-size: 0.85rem; line-height: 1.6; }
-  .privacy { margin: 14px 0 0; }
-  .summary { margin: 0 0 12px; }
-  .notes { margin: 0 0 14px; padding-left: 20px; color: var(--color-text-secondary); font-size: 0.82rem; line-height: 1.7; }
-  .notes:empty { display: none; }
-  .message { min-height: 1.4em; margin: 10px 0 0; color: var(--color-text-secondary); font-size: 0.85rem; }
-  .message.error { color: var(--color-danger); }
-  .table-scroll { max-height: 560px; overflow: auto; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
-  table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem; }
-  th { position: sticky; z-index: 1; top: 0; padding: 10px; background: #18202f; color: var(--color-text-secondary); font-size: 0.75rem; font-weight: 600; }
-  tbody :global(td) { padding: 8px 10px; border-top: 1px solid var(--color-border); color: var(--color-text-secondary); }
-  tbody :global(tr.unchosen .description),
-  tbody :global(tr.unchosen .date),
-  tbody :global(tr.unchosen .amount) { opacity: 0.6; }
-  tbody :global(.date) { white-space: nowrap; }
-  tbody :global(.name) { overflow-wrap: anywhere; color: var(--color-text-primary); font-weight: 600; }
-  tbody :global(.tag) { display: inline-block; margin-left: 8px; padding: 1px 8px; border: 1px solid var(--color-border-strong); border-radius: 999px; font-size: 0.7rem; white-space: nowrap; }
-  tbody :global(select) { width: 100%; min-width: 130px; height: 36px; padding: 0 8px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-input); color: var(--color-text-primary); font: inherit; }
-  .amount, tbody :global(.amount) { text-align: right; white-space: nowrap; }
-  tbody :global(.amount) { font-weight: 600; font-variant-numeric: tabular-nums; }
-  tbody :global(.amount.income) { color: var(--color-success); }
-  tbody :global(.amount.expense) { color: var(--color-danger); }
-  input[type='checkbox'], tbody :global(input[type='checkbox']) { width: 18px; height: 18px; flex: 0 0 auto; margin: 0; accent-color: var(--color-accent); }
-  .balance-choice { display: flex; align-items: center; gap: 10px; margin-top: 16px; color: var(--color-text-primary); font-size: 0.88rem; }
-  .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 16px; }
-  .actions .message { flex: 1 1 220px; margin: 0; }
-  .primary, .secondary {
-    display: inline-flex;
-    min-height: 43px;
-    align-items: center;
-    justify-content: center;
-    padding: 0 16px;
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--color-text-primary);
-    cursor: pointer;
-    font: inherit;
-    font-size: 0.82rem;
-    font-weight: 700;
-    text-decoration: none;
-  }
-  .primary { border-color: rgba(165, 192, 255, 0.62); background: linear-gradient(135deg, #5a80d6, #466fc1); color: #fff; }
-  .primary:disabled, .secondary:disabled { cursor: not-allowed; opacity: 0.55; }
-  .secondary:hover:not(:disabled) { border-color: var(--color-accent); }
-  .primary:focus-visible, .secondary:focus-visible, .back-link:focus-visible, tbody :global(select:focus-visible) { outline: 3px solid var(--color-focus-ring); outline-offset: 2px; }
-  .balance-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
-  .balance-form label { display: grid; flex: 1 1 170px; gap: 7px; color: var(--color-text-primary); font-size: 0.78rem; font-weight: 600; }
-  .balance-form input { width: 100%; min-width: 0; height: 43px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-input); color: var(--color-text-primary); color-scheme: dark; font: inherit; }
 
-  @media (max-width: 640px) {
-    .panel { padding: 18px 15px; }
-    .table-scroll { max-height: none; border: 0; }
-    .table-scroll:has(.sample) { border: 1px solid var(--color-border); }
-    table:not(.sample), table:not(.sample) tbody { display: block; }
-    thead, thead tr { display: block; }
-    thead th:not(:first-child) { display: none; }
-    thead th:first-child { display: block; padding: 6px 12px 10px; background: none; }
-    thead th:first-child::after { margin-left: 10px; content: 'Select all'; vertical-align: 4px; }
-    #review-rows :global(tr) { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 6px 10px; margin-bottom: 10px; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
-    #review-rows :global(td) { padding: 0; border: 0; }
-    tbody :global(.tick) { grid-row: 1 / 4; }
-    tbody :global(.description) { grid-column: 2; grid-row: 1; }
-    tbody :global(.amount) { grid-column: 3; grid-row: 1; }
-    tbody :global(.date) { grid-column: 2 / 4; grid-row: 2; }
-    tbody :global(.category) { grid-column: 2 / 4; grid-row: 3; }
-    .actions .primary, .actions .secondary { flex: 1 1 auto; }
+  .done > .icon {
+    width: 56px;
+    height: 56px;
+    margin-bottom: 8px;
+    padding: 13px;
+    border-radius: 50%;
+    background: rgba(62, 207, 142, 0.16);
+    color: var(--color-success);
+  }
+
+  .done h2 {
+    font-size: 1.375rem;
+  }
+
+  .done .muted {
+    max-width: 48ch;
+  }
+
+  .done .form-actions {
+    margin-top: 14px;
+  }
+
+  .balance-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+  }
+
+  .balance-form .field {
+    max-width: 240px;
+    flex: 1 1 170px;
+  }
+
+  @media (max-width: 960px) {
+    .choose {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 720px) {
+    .views {
+      padding: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .views :global(button) {
+      flex: 1 0 auto;
+      padding: 0 8px;
+      font-size: 0.875rem;
+    }
+
+    .review-table,
+    .review-table :is(thead, tr),
+    #review-rows {
+      display: block;
+    }
+
+    .review-table th:not(:first-child) {
+      display: none;
+    }
+
+    .review-table th:first-child {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .review-table th:first-child::after {
+      content: 'Select all';
+    }
+
+    #review-rows :global(tr) {
+      display: grid;
+      padding: 14px 0;
+      border-top: 1px solid var(--color-border);
+      gap: 2px 12px;
+      grid-template-columns: 20px minmax(0, 1fr) auto;
+    }
+
+    #review-rows :global(td) {
+      width: auto;
+      padding: 0;
+      border: 0;
+    }
+
+    #review-rows :global(.tick) {
+      grid-row: 1 / 4;
+      padding-top: 2px;
+    }
+
+    #review-rows :global(.description) {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    #review-rows :global(.amount) {
+      grid-column: 3;
+      grid-row: 1;
+    }
+
+    #review-rows :global(.date) {
+      grid-column: 2 / 4;
+      grid-row: 2;
+      font-size: 0.875rem;
+    }
+
+    #review-rows :global(.category) {
+      grid-column: 2 / 4;
+      grid-row: 3;
+      margin-top: 8px;
+    }
+
+    .action-bar {
+      bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom));
+      display: grid;
+      gap: 8px;
+      margin: 0 -16px -18px;
+      padding: 12px 16px;
+    }
+
+    .form-actions {
+      width: 100%;
+    }
+
+    .form-actions > * {
+      flex: 1 1 auto;
+    }
+
+    .balance-form .field {
+      max-width: none;
+      flex-basis: 130px;
+    }
+
+    .balance-form button {
+      flex: 1;
+    }
   }
 </style>

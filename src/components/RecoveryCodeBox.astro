@@ -12,81 +12,37 @@ const { heading, continueHref, continueLabel } = Astro.props;
   <h2 id="recovery-heading">{heading}</h2>
   <p>If you forget your password, this code is the only way back into your account.</p>
   <p id="recovery-value" class="recovery-value"></p>
-  <button id="recovery-copy" class="recovery-copy" type="button">Copy code</button>
+  <button id="recovery-copy" class="button-secondary button-block" type="button">Copy code</button>
   <p id="recovery-copy-status" class="recovery-note" role="status">
     Save it somewhere safe, such as a password manager. You will not see it again.
   </p>
-  {continueHref && <a class="recovery-continue" href={continueHref}>{continueLabel}</a>}
+  {continueHref && <a class="button-primary button-block" href={continueHref}>{continueLabel}</a>}
 </section>
 
 <style>
-  .recovery-box:focus {
-    outline: none;
-  }
-
-  .recovery-box h2 {
-    margin: 0 0 8px;
-    color: var(--color-text-primary);
-    font-size: 1.1rem;
+  .recovery-box {
+    display: grid;
+    gap: 14px;
+    outline: none !important;
   }
 
   .recovery-box p {
-    margin: 0;
     color: var(--color-text-secondary);
-    font-size: 0.85rem;
-    line-height: 1.55;
+    font-size: 0.9375rem;
   }
 
   .recovery-box .recovery-value {
-    margin: 18px 0 12px;
-    padding: 14px;
-    border: 1px solid rgba(52, 211, 153, 0.35);
-    border-radius: 10px;
-    background: rgba(52, 211, 153, 0.07);
+    padding: 16px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-control);
+    background: var(--color-surface-input);
     color: var(--color-text-primary);
     font-family: ui-monospace, Consolas, monospace;
-    font-size: 1rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
     overflow-wrap: anywhere;
     text-align: center;
     user-select: all;
-  }
-
-  .recovery-copy,
-  .recovery-continue {
-    display: flex;
-    box-sizing: border-box;
-    width: 100%;
-    min-height: 44px;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid var(--color-border-strong);
-    border-radius: 10px;
-    background: transparent;
-    color: var(--color-text-primary);
-    cursor: pointer;
-    font: inherit;
-    font-size: 0.85rem;
-    font-weight: 600;
-    text-decoration: none;
-  }
-
-  .recovery-continue {
-    margin-top: 18px;
-    border-color: var(--color-accent-hover);
-    background: linear-gradient(135deg, var(--color-accent), #4074e3);
-    color: #fff;
-  }
-
-  .recovery-copy:focus-visible,
-  .recovery-continue:focus-visible {
-    outline: 3px solid var(--color-focus-ring);
-    outline-offset: 3px;
-  }
-
-  .recovery-box .recovery-note {
-    margin-top: 12px;
-    font-size: 0.78rem;
   }
 </style>

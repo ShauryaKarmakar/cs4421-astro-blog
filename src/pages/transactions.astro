@@ -20,82 +20,88 @@ const symbol = currencyPrefix(currency).trim();
   </head>
   <body class="auth-page workspace-page transactions-page">
     <WorkspaceLayout activePage="transactions">
-      <main class="workspace-content transaction-shell">
-      <header class="page-topbar">
-        <a class="back-link" href="/dashboard">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H4m5 5-5-5 5-5" /></svg>
-          Back to overview
-        </a>
-      </header>
-
-      <section class="page-intro" aria-labelledby="page-title">
-        <p class="eyebrow">YOUR FINANCIAL ACTIVITY</p>
-        <h1 id="page-title">Transactions</h1>
-        <p class="page-description">Keep track of the details that shape your financial picture.</p>
-      </section>
-
-      <section class="transaction-panel entry-panel" aria-labelledby="form-title">
-        <div class="panel-heading">
-          <div>
-            <p class="section-kicker">RECORD AN ENTRY</p>
-            <h2 id="form-title">Add transaction</h2>
-            <p class="panel-description">Add income or an expense to your history.</p>
+      <main class="workspace-content">
+        <header class="page-heading">
+          <h1 id="page-title">Transactions</h1>
+          <div class="page-actions">
+            <a class="button-secondary import-link" href="/transactions/import">Import statement</a>
+            <button id="open-form" class="button-primary" type="button">Add transaction</button>
           </div>
-          <a class="button-secondary import-link" href="/transactions/import">Import bank statement</a>
-        </div>
+        </header>
 
-        <form id="transaction-form" class="transaction-form">
-          <div class="field-grid">
-            <fieldset class="type-fieldset field-wide" aria-describedby="type-helper">
-              <legend>Type</legend>
-              <div class="type-options">
-                <label class="type-option expense-option">
-                  <input
-                    class="type-choice"
-                    type="radio"
-                    name="type"
-                    value="expense"
-                    checked
-                    required
-                  />
-                  <span class="type-option-content">
-                    <span class="type-option-icon" aria-hidden="true">
-                      <svg viewBox="0 0 24 24"><path d="M12 5v14M18 13l-6 6-6-6" /></svg>
-                    </span>
-                    <span class="type-option-copy">
-                      <span class="type-option-title">Expense</span>
-                      <span class="type-option-description">Money out</span>
-                    </span>
-                    <span class="type-indicator" aria-hidden="true"></span>
-                  </span>
-                </label>
-                <label class="type-option income-option">
-                  <input
-                    class="type-choice"
-                    type="radio"
-                    name="type"
-                    value="income"
-                    required
-                  />
-                  <span class="type-option-content">
-                    <span class="type-option-icon" aria-hidden="true">
-                      <svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
-                    </span>
-                    <span class="type-option-copy">
-                      <span class="type-option-title">Income</span>
-                      <span class="type-option-description">Money in</span>
-                    </span>
-                    <span class="type-indicator" aria-hidden="true"></span>
-                  </span>
-                </label>
-              </div>
-              <p id="type-helper" class="type-helper" aria-live="polite">
-                Record money leaving your account, such as a purchase or bill.
-              </p>
+        <section class="panel history-panel" aria-labelledby="page-title">
+          <div class="filters">
+            <label class="search-control">
+              <span class="sr-only">Search by description, category or store</span>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>
+              <input id="transaction-search" type="search" placeholder="Search" />
+            </label>
+            <button id="toggle-filters" class="button-secondary" type="button" aria-expanded="false" aria-controls="more-filters">
+              Filters
+            </button>
+            <div id="more-filters" class="more-filters">
+              <label class="field"><span class="label">Type</span>
+                <select id="type-filter">
+                  <option value="all">All types</option>
+                  <option value="income">Money in</option>
+                  <option value="expense">Money out</option>
+                </select>
+              </label>
+              <label class="field"><span class="label">Category</span>
+                <select id="category-filter">
+                  <option value="">All categories</option>
+                </select>
+              </label>
+              <label class="field"><span class="label">From</span><input id="date-from" type="date" /></label>
+              <label class="field"><span class="label">To</span><input id="date-to" type="date" /></label>
+            </div>
+          </div>
+
+          <div class="list-heading">
+            <p id="history-count" class="muted" aria-live="polite"></p>
+            <button id="export-csv" class="button-quiet" type="button" disabled>Download CSV</button>
+          </div>
+
+          <p id="list-status" class="message" role="status" aria-live="polite">Loading transactions…</p>
+          <div id="empty-state" class="empty-state" hidden>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3" /><path d="M8 8h8M8 12h5M8 16h3" /></svg>
+            <h2 id="empty-title">No transactions yet</h2>
+            <p id="empty-description">Add one yourself, or import a statement from your bank.</p>
+          </div>
+
+          <div id="table-wrap" hidden>
+            <table>
+              <caption class="sr-only">Your transactions</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col">Description</th>
+                  <th scope="col">Category</th>
+                  <th scope="col" class="amount-heading">Amount</th>
+                  <th scope="col"><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody id="transaction-rows"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <dialog id="transaction-dialog" aria-labelledby="form-title">
+          <form id="transaction-form">
+            <header class="dialog-heading">
+              <h2 id="form-title">Add transaction</h2>
+              <button id="close-form" class="icon-button" type="button" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+            </header>
+
+            <fieldset class="segments">
+              <legend class="sr-only">Type</legend>
+              <label><input type="radio" name="type" value="expense" checked required /> Money out</label>
+              <label><input type="radio" name="type" value="income" required /> Money in</label>
             </fieldset>
-            <div class="field-group">
-              <label for="transaction-amount">Amount <span>({currency})</span></label>
-              <div class="amount-input" style={`--symbol-length: ${symbol.length}`}>
+
+            <div class="field">
+              <label for="transaction-amount">Amount <span class="optional">({currency})</span></label>
+              <div class="amount-input large" style={`--symbol-length: ${symbol.length}`}>
                 <span aria-hidden="true">{symbol}</span>
                 <input
                   id="transaction-amount"
@@ -110,143 +116,48 @@ const symbol = currencyPrefix(currency).trim();
                 />
               </div>
             </div>
-            <div class="field-group">
-              <label for="transaction-category">Category</label>
-              <select id="transaction-category" name="category" required></select>
-              <input
-                id="transaction-category-custom"
-                type="text"
-                maxlength="100"
-                placeholder="Name your category"
-                aria-label="New category name"
-                hidden
-              />
+            <div class="field-pair">
+              <div class="field">
+                <label for="transaction-category">Category</label>
+                <select id="transaction-category" name="category" required></select>
+                <input
+                  id="transaction-category-custom"
+                  type="text"
+                  maxlength="100"
+                  placeholder="Name your category"
+                  aria-label="New category name"
+                  hidden
+                />
+              </div>
+              <div class="field">
+                <label for="transaction-date">Date</label>
+                <input id="transaction-date" name="transactionDate" type="date" required />
+              </div>
             </div>
-            <div class="field-group">
-              <label for="transaction-date">Date</label>
-              <input id="transaction-date" name="transactionDate" type="date" required />
+            <div class="field">
+              <label for="transaction-store"><span id="store-label">Shop</span> <span class="optional">(optional)</span></label>
+              <input id="transaction-store" name="storeName" type="text" maxlength="200" />
             </div>
-            <div class="field-group field-wide">
-              <label for="transaction-description">Description <span>(optional)</span></label>
-              <input
-                id="transaction-description"
-                name="description"
-                type="text"
-                maxlength="1000"
-                placeholder="Add a note if you like"
-              />
+            <div class="field">
+              <label for="transaction-description">Note <span class="optional">(optional)</span></label>
+              <input id="transaction-description" name="description" type="text" maxlength="1000" />
             </div>
-            <div class="field-group field-wide">
-              <label for="transaction-store">
-                <span id="store-label">Merchant / store</span> <span>(optional)</span>
-              </label>
-              <input
-                id="transaction-store"
-                name="storeName"
-                type="text"
-                maxlength="200"
-                placeholder="e.g. Tesco"
-              />
-            </div>
-          </div>
 
-          <div class="form-footer">
-            <p id="form-status" class="form-status" role="status" aria-live="polite"></p>
-            <div class="form-actions">
-              <button id="cancel-edit" class="button-secondary" type="button" hidden>Cancel edit</button>
-              <button id="submit-transaction" class="button-primary" type="submit">
-                <span id="submit-label">Save transaction</span>
-                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11m-5-5 5 5-5 5" /></svg>
-              </button>
-            </div>
-          </div>
-        </form>
-      </section>
-
-      <section class="transaction-panel history-panel" aria-labelledby="history-title">
-        <div class="history-heading">
-          <div class="panel-heading">
-            <div>
-              <p class="section-kicker">YOUR ACTIVITY</p>
-              <h2 id="history-title">Transaction history</h2>
-              <p id="history-count" class="panel-description">Loading your transactions…</p>
-            </div>
-            <button id="export-csv" class="button-secondary export-button" type="button" disabled>
-              Download CSV
-            </button>
-          </div>
-          <div class="filters" aria-label="Filter transactions">
-            <label class="search-control">
-              <span class="sr-only">Search by description, category or store</span>
-              <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.7" cy="8.7" r="5.7" /><path d="m13 13 4 4" /></svg>
-              <input id="transaction-search" type="search" placeholder="Search activity" />
-            </label>
-            <label class="filter-control">
-              <span class="sr-only">Filter by type</span>
-              <select id="type-filter">
-                <option value="all">All types</option>
-                <option value="income">Income</option>
-                <option value="expense">Expense</option>
-              </select>
-            </label>
-            <label class="filter-control category-filter">
-              <span class="sr-only">Filter by category</span>
-              <select id="category-filter">
-                <option value="">All categories</option>
-              </select>
-            </label>
-            <label class="filter-control date-filter" for="date-from">
-              <span class="filter-caption">Starting date</span>
-              <input id="date-from" type="date" aria-label="Starting date" />
-            </label>
-            <label class="filter-control date-filter" for="date-to">
-              <span class="filter-caption">End date</span>
-              <input id="date-to" type="date" aria-label="End date" />
-            </label>
-          </div>
-        </div>
-
-        <p id="list-status" class="list-status" role="status" aria-live="polite">Loading transactions…</p>
-        <div id="empty-state" class="empty-state" hidden>
-          <span class="empty-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3" /><path d="M8 8h8M8 12h5M8 16h3" /></svg>
-          </span>
-          <h3 id="empty-title">Your history starts here</h3>
-          <p id="empty-description">Transactions you add will appear here. Use the form above, or import a bank statement.</p>
-        </div>
-
-        <div id="table-wrap" class="table-wrap" hidden>
-          <table>
-            <caption class="sr-only">Your transaction history</caption>
-            <colgroup>
-              <col class="date-column" />
-              <col class="description-column" />
-              <col class="category-column" />
-              <col class="type-column" />
-              <col class="amount-column" />
-              <col class="actions-column" />
-            </colgroup>
-            <thead>
-              <tr>
-                <th scope="col">Date</th>
-                <th scope="col">Description</th>
-                <th scope="col">Category</th>
-                <th scope="col">Type</th>
-                <th scope="col" class="amount-heading">Amount</th>
-                <th scope="col" class="actions-heading">Actions</th>
-              </tr>
-            </thead>
-            <tbody id="transaction-rows"></tbody>
-          </table>
-        </div>
-      </section>
-
+            <p id="form-status" class="message" role="status" aria-live="polite"></p>
+            <footer class="dialog-actions">
+              <button id="delete-editing" class="button-danger" type="button" hidden>Delete</button>
+              <button id="cancel-edit" class="button-secondary" type="button">Cancel</button>
+              <button id="submit-transaction" class="button-primary" type="submit"><span id="submit-label">Add transaction</span></button>
+            </footer>
+          </form>
+        </dialog>
       </main>
     </WorkspaceLayout>
 
     <script>
       import { canonicalCategory, categoryOptions, usedCategories } from '../lib/categories';
       import { formatCurrencyAmount, pageCurrency } from '../lib/currencyFormatting';
+      import { showToast } from '../lib/toast';
       import { transactionsToCsv } from '../lib/transactionsCsv';
 
       interface Transaction {
@@ -292,7 +203,9 @@ const symbol = currencyPrefix(currency).trim();
       const exportButton = document.querySelector<HTMLButtonElement>('#export-csv');
       const dateFrom = document.querySelector<HTMLInputElement>('#date-from');
       const dateTo = document.querySelector<HTMLInputElement>('#date-to');
-      const typeHelper = document.querySelector<HTMLParagraphElement>('#type-helper');
+      const dialog = document.getElementById('transaction-dialog') as HTMLDialogElement;
+      const deleteEditing = document.getElementById('delete-editing') as HTMLButtonElement;
+      const toggleFilters = document.getElementById('toggle-filters') as HTMLButtonElement;
       const storeLabel = document.querySelector<HTMLSpanElement>('#store-label');
       const fields = {
         type: document.querySelectorAll<HTMLInputElement>('input[name="type"]'),
@@ -375,16 +288,8 @@ const symbol = currencyPrefix(currency).trim();
 
       function updateTypeContext(): void {
         const isIncome = selectedType() === 'income';
-        if (typeHelper) {
-          typeHelper.textContent = isIncome
-            ? 'Record money coming into your account, such as pay or a refund.'
-            : 'Record money leaving your account, such as a purchase or bill.';
-        }
         if (storeLabel) {
-          storeLabel.textContent = isIncome ? 'Source / payer' : 'Merchant / store';
-        }
-        if (fields.storeName) {
-          fields.storeName.placeholder = isIncome ? 'e.g. Employer or refund' : 'e.g. Tesco';
+          storeLabel.textContent = isIncome ? 'Who paid you' : 'Shop';
         }
         renderCategoryOptions();
       }
@@ -445,14 +350,14 @@ const symbol = currencyPrefix(currency).trim();
           tableWrap.hidden = true;
           emptyState.hidden = false;
           if (transactions.length === 0) {
-            if (emptyTitle) emptyTitle.textContent = 'Your history starts here';
+            if (emptyTitle) emptyTitle.textContent = 'No transactions yet';
             if (emptyDescription) {
-              emptyDescription.textContent = 'Transactions you add will appear here. Use the form above, or import a bank statement.';
+              emptyDescription.textContent = 'Add one yourself, or import a statement from your bank.';
             }
           } else {
             if (emptyTitle) emptyTitle.textContent = 'No matching transactions';
             if (emptyDescription) {
-              emptyDescription.textContent = 'Try adjusting your search or filters to find what you’re looking for.';
+              emptyDescription.textContent = 'Try a different search or clear the filters.';
             }
           }
           return;
@@ -466,26 +371,22 @@ const symbol = currencyPrefix(currency).trim();
           row.dataset.transactionId = transaction.id;
           addCell(row, formatDate(transaction.transactionDate), 'date-cell');
 
-          addCell(
-            row,
-            transaction.description || transaction.storeName || 'No description',
-            `description-cell${transaction.description || transaction.storeName ? '' : ' no-description'}`,
-          );
-
+          // The name is the button. On a phone it covers the whole row, so a tap anywhere edits.
+          const name = transaction.description || transaction.storeName || transaction.category;
+          const nameCell = addCell(row, '', 'name-cell');
+          const nameButton = document.createElement('button');
+          nameButton.type = 'button';
+          nameButton.className = 'name-button';
+          nameButton.dataset.action = 'edit';
+          nameButton.textContent = name;
+          nameButton.setAttribute('aria-label', `${name}, edit`);
+          nameCell.append(nameButton);
           addCell(row, transaction.category, 'category-cell');
-
-          const typeCell = document.createElement('td');
-          typeCell.className = 'type-cell';
-          const typeBadge = document.createElement('span');
-          typeBadge.className = `type-badge ${transaction.type}`;
-          typeBadge.textContent = transaction.type === 'income' ? 'Income' : 'Expense';
-          typeCell.append(typeBadge);
-          row.append(typeCell);
 
           const amountCell = addCell(
             row,
             `${transaction.type === 'income' ? '+' : '−'}${formatCurrencyAmount(transaction.amount)}`,
-            `amount-cell ${transaction.type}`,
+            `amount-cell money ${transaction.type}`,
           );
 
           const actionsCell = document.createElement('td');
@@ -494,29 +395,25 @@ const symbol = currencyPrefix(currency).trim();
           actionsGroup.className = 'actions-group';
           const editButton = document.createElement('button');
           editButton.type = 'button';
-          editButton.className = 'row-action edit-action';
+          editButton.className = 'icon-button';
+          editButton.title = 'Edit';
           editButton.dataset.action = 'edit';
           editButton.setAttribute(
             'aria-label',
             `Edit ${transaction.description || transaction.storeName || 'transaction'}`,
           );
           editButton.append(createActionIcon('edit'));
-          const editLabel = document.createElement('span');
-          editLabel.textContent = 'Edit';
-          editButton.append(editLabel);
 
           const deleteButton = document.createElement('button');
           deleteButton.type = 'button';
-          deleteButton.className = 'row-action delete-action';
+          deleteButton.className = 'icon-button danger';
+          deleteButton.title = 'Delete';
           deleteButton.dataset.action = 'delete';
           deleteButton.setAttribute(
             'aria-label',
             `Delete ${transaction.description || transaction.storeName || 'transaction'}`,
           );
           deleteButton.append(createActionIcon('delete'));
-          const deleteLabel = document.createElement('span');
-          deleteLabel.textContent = 'Delete';
-          deleteButton.append(deleteLabel);
 
           actionsGroup.append(editButton, deleteButton);
           actionsCell.append(actionsGroup);
@@ -532,6 +429,7 @@ const symbol = currencyPrefix(currency).trim();
       function createActionIcon(action: 'edit' | 'delete'): SVGSVGElement {
         const namespace = 'http://www.w3.org/2000/svg';
         const svg = document.createElementNS(namespace, 'svg');
+        svg.setAttribute('class', 'icon');
         svg.setAttribute('viewBox', '0 0 20 20');
         svg.setAttribute('aria-hidden', 'true');
         svg.setAttribute('focusable', 'false');
@@ -549,13 +447,13 @@ const symbol = currencyPrefix(currency).trim();
       function showFormMessage(message: string, kind: 'error' | 'success' | ''): void {
         if (!formStatus) return;
         formStatus.textContent = message;
-        formStatus.className = `form-status${kind ? ` ${kind}` : ''}`;
+        formStatus.className = `message${kind ? ` ${kind}` : ''}`;
       }
 
       function showListError(message: string): void {
         if (!listStatus) return;
         listStatus.textContent = message;
-        listStatus.className = 'list-status error';
+        listStatus.className = 'message error';
         listStatus.hidden = false;
       }
 
@@ -579,7 +477,7 @@ const symbol = currencyPrefix(currency).trim();
         if (loading || !listStatus || !tableWrap || !emptyState) return false;
         loading = true;
         listStatus.hidden = false;
-        listStatus.className = 'list-status';
+        listStatus.className = 'message';
         listStatus.textContent = 'Loading transactions…';
         tableWrap.hidden = true;
         emptyState.hidden = true;
@@ -624,8 +522,8 @@ const symbol = currencyPrefix(currency).trim();
         transactionForm?.reset();
         editingId = null;
         if (formTitle) formTitle.textContent = 'Add transaction';
-        if (submitLabel) submitLabel.textContent = 'Save transaction';
-        if (cancelEditButton) cancelEditButton.hidden = true;
+        if (submitLabel) submitLabel.textContent = 'Add transaction';
+        deleteEditing.hidden = true;
         setSelectedType('expense');
         if (fields.transactionDate) fields.transactionDate.value = getLocalDate();
         showFormMessage('', '');
@@ -652,10 +550,9 @@ const symbol = currencyPrefix(currency).trim();
         fields.storeName.value = transaction.storeName ?? '';
         if (formTitle) formTitle.textContent = 'Edit transaction';
         if (submitLabel) submitLabel.textContent = 'Save changes';
-        if (cancelEditButton) cancelEditButton.hidden = false;
-        showFormMessage('Editing selected transaction.', '');
-        transactionForm?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        fields.amount.focus();
+        deleteEditing.hidden = false;
+        showFormMessage('', '');
+        dialog.showModal();
       }
 
       function createPayload(): Record<string, string | null> {
@@ -694,7 +591,7 @@ const symbol = currencyPrefix(currency).trim();
         const wasEditing = editingId !== null;
         const url = wasEditing ? `/api/transactions/${encodeURIComponent(editingId!)}` : '/api/transactions';
         submitButton.disabled = true;
-        if (submitLabel) submitLabel.textContent = wasEditing ? 'Saving changes…' : 'Saving transaction…';
+        if (submitLabel) submitLabel.textContent = 'Saving…';
 
         try {
           const response = await fetch(url, {
@@ -723,14 +620,14 @@ const symbol = currencyPrefix(currency).trim();
           }
 
           resetForm();
-          showFormMessage(wasEditing ? 'Transaction updated.' : 'Transaction added.', 'success');
-          if (listStatus) listStatus.textContent = 'Refreshing transactions…';
+          dialog.close();
+          showToast(wasEditing ? 'Transaction updated' : 'Transaction added');
           await loadTransactions();
         } catch {
           showFormMessage('Unable to reach the server. Your transaction was not confirmed.', 'error');
         } finally {
           submitButton.disabled = false;
-          if (submitLabel && editingId === null) submitLabel.textContent = 'Save transaction';
+          if (submitLabel && editingId === null) submitLabel.textContent = 'Add transaction';
           else if (submitLabel && editingId !== null) submitLabel.textContent = 'Save changes';
         }
       }
@@ -741,7 +638,7 @@ const symbol = currencyPrefix(currency).trim();
 
         if (listStatus) {
           listStatus.hidden = false;
-          listStatus.className = 'list-status';
+          listStatus.className = 'message';
           listStatus.textContent = 'Deleting transaction…';
         }
 
@@ -761,7 +658,8 @@ const symbol = currencyPrefix(currency).trim();
             return;
           }
 
-          showFormMessage('Transaction deleted.', 'success');
+          if (dialog.open) dialog.close();
+          showToast('Transaction deleted');
           await loadTransactions();
         } catch {
           showListError('Unable to reach the server. The transaction was not confirmed as deleted.');
@@ -805,7 +703,31 @@ const symbol = currencyPrefix(currency).trim();
           if (!fields.customCategory?.hidden) fields.customCategory?.focus();
         });
         transactionForm.addEventListener('submit', (event) => void submitTransaction(event));
-        cancelEditButton.addEventListener('click', resetForm);
+        const openNew = () => {
+          resetForm();
+          dialog.showModal();
+          fields.amount?.focus();
+        };
+        document.getElementById('open-form')?.addEventListener('click', openNew);
+        for (const id of ['cancel-edit', 'close-form']) {
+          document.getElementById(id)?.addEventListener('click', () => dialog.close());
+        }
+        // A click on the dimmed page behind the form closes it.
+        dialog.addEventListener('mousedown', (event) => {
+          if (event.target === dialog) dialog.close();
+        });
+        deleteEditing.addEventListener('click', () => {
+          const transaction = transactions.find((item) => item.id === editingId);
+          if (transaction) void deleteTransaction(transaction);
+        });
+        toggleFilters.addEventListener('click', () => {
+          const open = toggleFilters.getAttribute('aria-expanded') !== 'true';
+          toggleFilters.setAttribute('aria-expanded', String(open));
+        });
+        if (window.location.hash === '#add') {
+          window.history.replaceState(null, '', window.location.pathname);
+          openNew();
+        }
 
         transactionRows.addEventListener('click', (event) => {
           // Clicks usually land on the icon or label inside the button, not on the button itself.
@@ -833,1093 +755,305 @@ const symbol = currencyPrefix(currency).trim();
 </html>
 
 <style>
-  .page-topbar,
-  .page-footer,
-  .form-footer,
-  .history-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 18px;
-  }
-
-  .page-topbar {
-    margin-bottom: 39px;
-  }
-
-  .back-link,
-  .page-footer a {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--color-text-secondary);
-    font-size: 0.78rem;
-    font-weight: 500;
-    text-decoration: none;
-    transition: color 150ms ease;
-  }
-
-  .back-link svg {
-    width: 17px;
-    height: 17px;
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.7;
-  }
-
-  .back-link:hover,
-  .page-footer a:hover {
-    color: var(--color-accent-hover);
-  }
-
-  .back-link:active,
-  .page-footer a:active {
-    color: #b3c9ff;
-  }
-
-  .back-link:focus-visible,
-  .page-footer a:focus-visible,
-  .transaction-form button:focus-visible,
-  .row-action:focus-visible {
-    outline: 3px solid var(--color-focus-ring);
-    outline-offset: 3px;
-  }
-
-  .page-intro {
-    margin-bottom: 27px;
-  }
-
-  .eyebrow,
-  .section-kicker {
-    margin: 0 0 8px;
-    color: var(--color-accent-hover);
-    font-size: 0.65rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-  }
-
-  .page-intro h1 {
-    margin: 0;
-    color: var(--color-text-primary);
-    font-size: clamp(2rem, 5vw, 2.7rem);
-    font-weight: 600;
-    letter-spacing: -0.055em;
-    line-height: 1.1;
-  }
-
-  .page-description {
-    margin: 10px 0 0;
-    color: var(--color-text-secondary);
-    font-size: 0.9rem;
-  }
-
-  .transaction-panel {
-    min-width: 0;
-    border: 1px solid var(--glass-border);
-    border-radius: var(--radius-lg);
-    background:
-      linear-gradient(145deg, var(--glass-highlight), transparent 45%),
-      linear-gradient(150deg, var(--glass-surface-strong), var(--glass-surface));
-    box-shadow: var(--glass-shadow);
-    -webkit-backdrop-filter: blur(var(--glass-blur));
-    backdrop-filter: blur(var(--glass-blur));
-  }
-
-  .entry-panel {
-    margin-bottom: 20px;
-    padding: 24px;
-  }
-
-  .panel-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-  }
-
-  .section-kicker {
-    margin-bottom: 6px;
-    color: var(--color-accent-hover);
-    font-size: 0.58rem;
-  }
-
-  .transaction-panel h2 {
-    margin: 0;
-    color: var(--color-text-primary);
-    font-size: 1.1rem;
-    font-weight: 600;
-    letter-spacing: -0.025em;
-  }
-
-  .panel-description {
-    margin: 5px 0 0;
-    color: var(--color-text-secondary);
-    font-size: 0.75rem;
-  }
-
-  .empty-icon {
-    display: grid;
-    width: 38px;
-    height: 38px;
-    flex: 0 0 auto;
-    place-items: center;
-    border: 1px solid rgba(91, 140, 255, 0.22);
-    border-radius: var(--radius-md);
-    background: var(--color-accent-soft);
-    color: var(--color-accent-hover);
-  }
-
-  .empty-icon svg {
-    width: 19px;
-    height: 19px;
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.7;
-  }
-
-  .transaction-form {
-    margin-top: 22px;
-  }
-
-  .field-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px 18px;
-  }
-
-  .field-group {
-    display: grid;
-    min-width: 0;
-    gap: 7px;
-  }
-
-  .field-wide {
-    grid-column: 1 / -1;
-  }
-
-  .type-fieldset {
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-
-  .type-fieldset legend {
-    margin-bottom: 8px;
-    padding: 0;
-    color: #cbd5e1;
-    font-size: 0.75rem;
-    font-weight: 600;
-  }
-
-  .type-options {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 11px;
-  }
-
-  .type-option {
-    position: relative;
-    display: block;
-    min-width: 0;
-    cursor: pointer;
-  }
-
-  .type-choice {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .type-option-content {
-    display: flex;
-    min-height: 61px;
-    align-items: center;
-    gap: 11px;
-    padding: 10px 13px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background:
-      linear-gradient(145deg, rgba(255, 255, 255, 0.035), transparent 65%),
-      var(--color-surface-input);
-    transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
-  }
-
-  .type-option:hover .type-option-content {
-    border-color: var(--color-border-strong);
-  }
-
-  .type-option:has(.type-choice:focus-visible) .type-option-content {
-    outline: 3px solid var(--color-focus-ring);
-    outline-offset: 3px;
-  }
-
-  .expense-option:has(.type-choice:checked) .type-option-content {
-    border-color: rgba(251, 113, 133, 0.62);
-    background: linear-gradient(110deg, rgba(127, 29, 29, 0.23), rgba(31, 24, 34, 0.55));
-    box-shadow: inset 0 0 0 1px rgba(251, 113, 133, 0.08);
-  }
-
-  .income-option:has(.type-choice:checked) .type-option-content {
-    border-color: rgba(52, 211, 153, 0.55);
-    background: linear-gradient(110deg, rgba(6, 78, 59, 0.25), rgba(16, 31, 38, 0.58));
-    box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.08);
-  }
-
-  .type-option-icon {
-    display: grid;
-    width: 35px;
-    height: 35px;
-    flex: 0 0 auto;
-    place-items: center;
-    border: 1px solid rgba(148, 163, 184, 0.13);
-    border-radius: 10px;
-    background: rgba(148, 163, 184, 0.06);
-    color: #99a7ba;
-  }
-
-  .type-option-icon svg {
-    width: 18px;
-    height: 18px;
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.8;
-  }
-
-  .expense-option:has(.type-choice:checked) .type-option-icon {
-    border-color: rgba(251, 113, 133, 0.24);
-    background: rgba(251, 113, 133, 0.1);
-    color: #fb8c9a;
-  }
-
-  .income-option:has(.type-choice:checked) .type-option-icon {
-    border-color: rgba(52, 211, 153, 0.22);
-    background: rgba(52, 211, 153, 0.09);
-    color: #5fe0ac;
-  }
-
-  .type-option-copy {
-    display: grid;
-    gap: 2px;
-  }
-
-  .type-option-title {
-    color: var(--color-text-primary);
-    font-size: 0.78rem;
-    font-weight: 650;
-  }
-
-  .type-option-description {
-    color: #8998ac;
-    font-size: 0.66rem;
-  }
-
-  .type-indicator {
-    width: 14px;
-    height: 14px;
-    flex: 0 0 auto;
-    margin-left: auto;
-    border: 1px solid #506078;
-    border-radius: 50%;
-  }
-
-  .expense-option:has(.type-choice:checked) .type-indicator {
-    border: 4px solid #fb8293;
-    background: #18202d;
-  }
-
-  .income-option:has(.type-choice:checked) .type-indicator {
-    border: 4px solid #34d399;
-    background: #14262a;
-  }
-
-  .type-helper {
-    min-height: 1.4em;
-    margin: 8px 0 0;
-    color: #8290a4;
-    font-size: 0.68rem;
-    line-height: 1.45;
-  }
-
-  .field-group label {
-    color: var(--color-text-primary);
-    font-size: 0.75rem;
-    font-weight: 600;
-  }
-
-  .field-group label span {
-    color: var(--color-text-muted);
-    font-weight: 400;
-  }
-
-  .field-group input,
-  .field-group select,
-  .filter-control select,
-  .filter-control input,
-  .search-control input {
-    width: 100%;
-    min-width: 0;
-    height: 43px;
-    padding: 0 12px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    outline: none;
-    background-color: var(--color-surface-input);
-    color: var(--color-text-primary);
-    font: inherit;
-    font-size: 0.79rem;
-    transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
-  }
-
-  .field-group input::placeholder,
-  .search-control input::placeholder {
-    color: var(--color-text-muted);
-    opacity: 1;
-  }
-
-  .field-group input:hover,
-  .field-group select:hover,
-  .filter-control select:hover,
-  .filter-control input:hover,
-  .search-control input:hover {
-    border-color: var(--color-border-strong);
-  }
-
-  .field-group input:focus-visible,
-  .field-group select:focus-visible,
-  .filter-control select:focus-visible,
-  .filter-control input:focus-visible,
-  .search-control input:focus-visible {
-    border-color: var(--color-accent);
-    background-color: rgba(18, 27, 42, 0.94);
-    box-shadow: 0 0 0 3px var(--color-focus-ring);
-  }
-
-  .amount-input {
-    position: relative;
-  }
-
-  .amount-input > span {
-    position: absolute;
-    z-index: 1;
-    top: 50%;
-    left: 13px;
-    color: #91a0b4;
-    font-size: 0.82rem;
-    transform: translateY(-50%);
-    pointer-events: none;
-  }
-
-  .amount-input input {
-    padding-left: calc(19px + var(--symbol-length, 1) * 0.68em);
-  }
-
-  .amount-input input::-webkit-inner-spin-button,
-  .amount-input input::-webkit-outer-spin-button {
-    margin: 0;
-    appearance: none;
-  }
-
-  .amount-input input {
-    appearance: textfield;
-  }
-
-  .form-footer {
-    align-items: flex-end;
-    margin-top: 20px;
-  }
-
-  .form-status {
-    min-height: 1.3em;
-    margin: 0;
-    color: #8e9db1;
-    font-size: 0.74rem;
-    line-height: 1.45;
-  }
-
-  .form-status.error {
-    color: var(--color-danger);
-  }
-
-  .form-status.success {
-    color: var(--color-success);
-  }
-
-  .form-actions {
-    display: flex;
-    flex: 0 0 auto;
-    gap: 9px;
-  }
-
-  .button-primary,
-  .button-secondary {
-    display: inline-flex;
-    min-height: 43px;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 0 15px;
-    border-radius: var(--radius-sm);
-    cursor: pointer;
-    font: inherit;
-    font-size: 0.76rem;
-    font-weight: 700;
-    transition: transform 150ms ease, filter 150ms ease, border-color 150ms ease;
-  }
-
-  .button-primary {
-    border: 1px solid rgba(165, 192, 255, 0.62);
-    background: linear-gradient(135deg, #648be0, #466fc1);
-    color: #fff;
-    box-shadow: 0 7px 20px rgba(58, 94, 162, 0.2), inset 0 1px rgba(255, 255, 255, 0.16);
-  }
-
-  .button-primary:hover:not(:disabled) {
-    transform: translateY(-1px);
-    filter: brightness(1.05);
-  }
-
-  .button-primary:active:not(:disabled) {
-    transform: translateY(0);
-    filter: brightness(0.96);
-  }
-
-  .button-primary:disabled {
-    cursor: wait;
-    opacity: 0.7;
-  }
-
-  .button-primary svg {
-    width: 16px;
-    height: 16px;
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.7;
-  }
-
-  .button-secondary {
-    border: 1px solid var(--color-border-strong);
-    background: transparent;
-    color: var(--color-text-secondary);
-  }
-
-  .button-secondary:hover {
-    border-color: var(--color-accent);
-  }
-
-  .button-secondary:active:not(:disabled) {
-    background: var(--color-accent-soft);
-  }
-
-  .history-panel {
-    padding: 22px 24px 13px;
-  }
-
-  .history-heading {
-    align-items: flex-end;
-    margin-bottom: 18px;
-  }
-
-  .history-heading {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
   .filters {
-    display: flex;
-    min-width: 0;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 8px;
+    display: grid;
+    gap: 14px;
   }
 
   .search-control {
     position: relative;
     display: block;
-    width: 185px;
   }
 
   .search-control svg {
     position: absolute;
-    top: 50%;
-    left: 10px;
-    width: 15px;
-    height: 15px;
-    fill: none;
-    stroke: #78879a;
-    stroke-linecap: round;
-    stroke-width: 1.7;
-    transform: translateY(-50%);
+    top: 12px;
+    left: 13px;
+    color: var(--color-text-muted);
     pointer-events: none;
   }
 
-  .search-control input {
-    height: 36px;
-    padding-left: 31px;
-    font-size: 0.69rem;
+  .auth-page .search-control input {
+    padding-left: 42px;
   }
 
-  .filter-control {
-    display: block;
-    width: 107px;
+  #toggle-filters {
+    display: none;
   }
 
-  .filter-control select,
-  .filter-control input {
-    height: 36px;
-    padding: 0 8px;
-    color: #aeb9c9;
-    font-size: 0.66rem;
-  }
-
-  .category-filter {
-    width: 150px;
-  }
-
-  .history-heading .panel-heading {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
+  .more-filters {
+    display: grid;
     gap: 12px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  .import-link {
-    text-align: center;
-    text-decoration: none;
+  .list-heading {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: space-between;
+    margin: 14px 0 4px;
   }
 
-  .import-link:focus-visible {
-    outline: 3px solid var(--color-focus-ring);
-    outline-offset: 3px;
-  }
-
-  .export-button {
-    min-height: 36px;
-    flex: 0 0 auto;
-    padding: 0 13px;
-    font-size: 0.72rem;
-  }
-
-  .date-filter {
-    display: grid;
-    width: 140px;
-    gap: 4px;
-  }
-
-  .filter-caption {
-    padding-left: 8px;
-    color: #8b9aaf;
-    font-size: 0.62rem;
-    font-weight: 600;
-    line-height: 1;
-  }
-
-  .date-filter input {
-    color-scheme: dark;
-  }
-
-  .list-status {
-    margin: 13px 0 17px;
-    color: #8b9aaf;
-    font-size: 0.78rem;
-    text-align: center;
-  }
-
-  .list-status.error {
-    padding: 18px;
-    border: 1px solid rgba(248, 113, 113, 0.24);
-    border-radius: var(--radius-md);
-    background: rgba(127, 29, 29, 0.12);
-    color: var(--color-danger);
-  }
-
-  .empty-state {
-    display: grid;
-    min-height: 250px;
-    align-content: center;
-    justify-items: center;
-    padding: 25px;
-    text-align: center;
-  }
-
-  .empty-icon {
-    width: 45px;
-    height: 45px;
-    margin-bottom: 15px;
-    border-color: rgba(148, 163, 184, 0.14);
-    background: rgba(148, 163, 184, 0.06);
-    color: #9aa8bb;
-  }
-
-  .empty-state h3 {
-    margin: 0;
-    color: #dbe3ed;
-    font-size: 0.9rem;
-    font-weight: 600;
-  }
-
-  .empty-state p {
-    max-width: 380px;
-    margin: 7px 0 0;
-    color: #8795a9;
-    font-size: 0.76rem;
-    line-height: 1.6;
-  }
-
-  .table-wrap {
-    width: 100%;
-    overflow-x: auto;
-    scrollbar-color: var(--color-border-strong) transparent;
+  .list-heading .button-quiet {
+    margin-right: -12px;
   }
 
   table {
     width: 100%;
-    min-width: 760px;
-    table-layout: fixed;
     border-collapse: collapse;
     text-align: left;
   }
 
-  .date-column {
-    width: 14%;
-  }
-
-  .description-column {
-    width: 22%;
-  }
-
-  .category-column {
-    width: 16%;
-  }
-
-  .type-column {
-    width: 12%;
-  }
-
-  .amount-column {
-    width: 14%;
-  }
-
-  .actions-column {
-    width: 188px;
-  }
-
-  .table-wrap :global(th) {
-    padding: 11px 10px;
-    border-bottom: 1px solid var(--color-border);
-    color: var(--color-text-muted);
-    font-size: 0.72rem;
-    font-weight: 600;
-    letter-spacing: 0.035em;
-    white-space: nowrap;
-  }
-
-  .table-wrap :global(td) {
-    min-width: 0;
-    padding: 14px 10px;
-    border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+  th {
+    padding: 0 12px 10px 0;
     color: var(--color-text-secondary);
-    font-size: 0.84rem;
+    font-size: 0.875rem;
+    font-weight: 600;
   }
 
-  .table-wrap :global(tbody tr:last-child td) {
-    border-bottom: 0;
+  .amount-heading {
+    text-align: right;
   }
 
-  .table-wrap :global(tbody tr:hover td) {
-    background: rgba(177, 199, 235, 0.025);
+  #transaction-rows :global(td) {
+    height: 56px;
+    padding: 0 12px 0 0;
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-secondary);
+    font-size: 0.9375rem;
   }
 
-  .table-wrap :global(.date-cell) {
-    color: #8d9aae;
+  #transaction-rows :global(.date-cell) {
+    width: 120px;
     white-space: nowrap;
   }
 
-  .table-wrap :global(.description-cell),
-  .table-wrap :global(.category-cell) {
+  #transaction-rows :global(.name-cell) {
+    max-width: 0;
+    width: 50%;
+  }
+
+  #transaction-rows :global(.category-cell) {
+    white-space: nowrap;
+  }
+
+  #transaction-rows :global(.name-button) {
+    display: block;
+    max-width: 100%;
     overflow: hidden;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-text-primary);
+    cursor: pointer;
+    font: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+    text-align: left;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .table-wrap :global(.description-cell) {
+  #transaction-rows :global(.amount-cell) {
     color: var(--color-text-primary);
+    font-size: 1rem;
     font-weight: 600;
+    text-align: right;
   }
 
-  .table-wrap :global(.description-cell.no-description) {
-    color: #77869a;
-    font-weight: 400;
-    font-style: italic;
-  }
-
-  .table-wrap :global(.category-cell) {
-    color: #aab6c6;
-  }
-
-  .table-wrap :global(.type-cell) {
-    white-space: nowrap;
-  }
-
-  .table-wrap :global(.type-badge) {
-    display: inline-flex;
-    align-items: center;
-    padding: 4px 8px;
-    border: 1px solid var(--color-border-strong);
-    border-radius: 999px;
-    color: #b1bdcd;
-    font-size: 0.72rem;
-    font-weight: 600;
-  }
-
-  .table-wrap :global(.type-badge.income) {
-    border-color: rgba(52, 211, 153, 0.17);
-    background: rgba(52, 211, 153, 0.065);
+  #transaction-rows :global(.amount-cell.income) {
     color: var(--color-success);
   }
 
-  .table-wrap :global(.type-badge.expense) {
-    border-color: rgba(248, 113, 113, 0.2);
-    background: rgba(248, 113, 113, 0.07);
-    color: var(--color-danger);
+  #transaction-rows :global(.actions-cell) {
+    width: 92px;
+    padding: 0;
   }
 
-  .amount-heading,
-  .table-wrap :global(.amount-cell) {
-    text-align: right;
-    white-space: nowrap;
-  }
-
-  .table-wrap :global(.amount-cell) {
-    color: #f0f3f8;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .table-wrap :global(.amount-cell.income) {
-    color: var(--color-success);
-  }
-
-  .table-wrap :global(.amount-cell.expense) {
-    color: var(--color-danger);
-  }
-
-  .actions-heading {
-    padding-right: 12px !important;
-    text-align: right;
-  }
-
-  .table-wrap :global(.actions-cell) {
-    min-width: 0;
-    padding-right: 12px;
-    text-align: right;
-    white-space: nowrap;
-  }
-
-  .table-wrap :global(.actions-group) {
-    display: inline-flex;
-    align-items: center;
+  #transaction-rows :global(.actions-group) {
+    display: flex;
     justify-content: flex-end;
-    gap: 7px;
   }
 
-  .table-wrap :global(.row-action) {
-    display: inline-flex;
-    min-width: 68px;
-    min-height: 34px;
+  dialog {
+    width: 100%;
+    max-width: 480px;
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 20px;
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+  }
+
+  dialog::backdrop {
+    background: rgba(4, 7, 12, 0.7);
+  }
+
+  dialog form {
+    display: grid;
+    gap: 16px;
+    padding: 20px 24px 24px;
+  }
+
+  .dialog-heading {
+    display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 0 9px;
-    border: 1px solid rgba(148, 163, 184, 0.15);
-    border-radius: 8px;
-    background: rgba(148, 163, 184, 0.045);
-    color: #b5c0ce;
-    cursor: pointer;
-    font: inherit;
-    font-size: 0.74rem;
+    justify-content: space-between;
+  }
+
+  .dialog-heading .icon-button {
+    margin-right: -10px;
+  }
+
+  .auth-page .amount-input.large :is(input, span) {
+    font-size: 1.375rem;
     font-weight: 600;
-    transition: transform 120ms ease, border-color 120ms ease, background-color 120ms ease, color 120ms ease;
   }
 
-  .table-wrap :global(.row-action svg) {
-    width: 14px;
-    height: 14px;
-    flex: 0 0 auto;
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.5;
+  .auth-page .amount-input.large input {
+    height: 56px;
   }
 
-  .table-wrap :global(.row-action:hover) {
-    transform: translateY(-1px);
-    border-color: rgba(148, 163, 184, 0.3);
-    background: rgba(148, 163, 184, 0.09);
-    color: #f0f4f8;
+  .field-pair {
+    display: grid;
+    gap: 14px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .table-wrap :global(.row-action:active) {
-    transform: translateY(0);
+  .dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 4px;
   }
 
-  .table-wrap :global(.row-action:focus-visible) {
-    outline: 3px solid var(--color-focus-ring);
-    outline-offset: 3px;
+  .dialog-actions .button-danger {
+    margin-right: auto;
+    margin-left: -12px;
+    padding: 0 12px;
   }
 
-  .table-wrap :global(.row-action.edit-action) {
-    border-color: rgba(91, 140, 255, 0.22);
-    background: var(--color-accent-soft);
-    color: var(--color-accent-hover);
-  }
-
-  .table-wrap :global(.row-action.edit-action:hover) {
-    border-color: rgba(91, 140, 255, 0.42);
-    background: rgba(91, 140, 255, 0.2);
-    color: #b3c9ff;
-  }
-
-  .table-wrap :global(.row-action.delete-action) {
-    border-color: rgba(248, 113, 113, 0.18);
-    background: rgba(248, 113, 113, 0.045);
-    color: #fca5a5;
-  }
-
-  .table-wrap :global(.row-action.delete-action:hover) {
-    border-color: rgba(248, 113, 113, 0.38);
-    background: rgba(248, 113, 113, 0.12);
-    color: #fecaca;
-  }
-
-  .page-footer {
-    margin-top: 20px;
-    padding: 15px 2px 0;
-    border-top: 1px solid rgba(148, 163, 184, 0.09);
-    color: #718096;
-    font-size: 0.66rem;
-  }
-
-  .page-footer a {
-    font-size: inherit;
-  }
-
-  @media (max-width: 850px) {
-    .history-heading {
-      align-items: flex-start;
-      flex-direction: column;
-    }
-
-    .filters {
-      width: 100%;
-      flex-wrap: wrap;
-      justify-content: flex-start;
-    }
-
-    .search-control {
-      flex: 1 1 190px;
-    }
-  }
-
-  @media (max-width: 600px) {
-    .page-topbar {
-      margin-bottom: 31px;
-    }
-
-    .page-topbar .brand {
-      font-size: 1rem;
-    }
-
-    .back-link {
-      gap: 5px;
-      font-size: 0.78rem;
-    }
-
-    .page-intro {
-      margin-bottom: 21px;
-    }
-
-    .entry-panel,
-    .history-panel {
-      padding: 18px 15px;
-    }
-
-    .field-grid {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 13px;
-    }
-
-    .field-wide {
-      grid-column: auto;
-    }
-
-    .type-fieldset.field-wide {
-      grid-column: 1 / -1;
-    }
-
-    .form-footer {
-      align-items: stretch;
-      flex-direction: column;
-      gap: 11px;
-    }
-
-    .form-actions {
-      justify-content: flex-end;
-    }
-
-    .filters {
+  @media (max-width: 720px) {
+    .page-actions {
       display: grid;
+      width: 100%;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .page-actions > * {
+      padding: 0 8px;
+    }
+
+    .filters {
+      gap: 10px;
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    #toggle-filters {
+      display: inline-flex;
+    }
+
+    .more-filters {
+      display: none;
+      grid-column: 1 / -1;
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .search-control,
-    .filter-control,
-    .date-filter {
-      width: 100%;
-      min-width: 0;
+    #toggle-filters[aria-expanded='true'] + .more-filters {
+      display: grid;
     }
 
-    .search-control {
-      grid-column: 1 / -1;
-    }
-
-    .table-wrap {
-      overflow: visible;
-    }
-
-    table {
-      min-width: 0;
-      table-layout: auto;
-    }
-
-    colgroup {
-      display: none;
-    }
-
+    /* Each transaction becomes one row: name and amount, then category and date. */
     table,
-    tbody,
-    .table-wrap :global(tr),
-    .table-wrap :global(td) {
+    #transaction-rows {
       display: block;
-      width: 100%;
     }
 
     thead {
       display: none;
     }
 
-    .table-wrap :global(tbody) {
+    #transaction-rows :global(tr) {
+      position: relative;
       display: grid;
-      gap: 10px;
-    }
-
-    .table-wrap :global(tbody tr) {
-      display: grid;
+      align-items: center;
+      padding: 12px 0;
+      border-top: 1px solid var(--color-border);
+      gap: 1px 12px;
       grid-template-columns: minmax(0, 1fr) auto;
-      gap: 7px 12px;
-      padding: 13px;
-      border: 1px solid var(--glass-border);
-      border-radius: 10px;
-      background:
-        linear-gradient(145deg, var(--glass-highlight), transparent 65%),
-        var(--glass-surface);
     }
 
-    .table-wrap :global(td) {
+    #transaction-rows :global(td) {
       width: auto;
+      height: auto;
       padding: 0;
       border: 0;
-      font-size: 0.7rem;
+      font-size: 0.875rem;
     }
 
-    .table-wrap :global(.date-cell) {
-      grid-column: 1;
-      grid-row: 1;
-      color: #8492a6;
-      font-size: 0.72rem;
-    }
-
-    .table-wrap :global(.description-cell) {
-      grid-column: 1;
-      grid-row: 2;
+    #transaction-rows :global(.name-cell) {
+      width: auto;
+      max-width: none;
       min-width: 0;
-    }
-
-    .table-wrap :global(.category-cell) {
-      grid-column: 1;
-      grid-row: 3;
-      color: #8f9db0;
-    }
-
-    .table-wrap :global(.type-cell) {
-      grid-column: 2;
-      grid-row: 2;
-      justify-self: end;
-    }
-
-    .table-wrap :global(.amount-cell) {
-      grid-column: 2;
       grid-row: 1;
-      justify-self: end;
+      grid-column: 1;
+    }
+
+    #transaction-rows :global(.name-button::after) {
+      position: absolute;
+      inset: 0;
+      content: '';
+    }
+
+    #transaction-rows :global(.amount-cell) {
+      grid-row: 1;
+      grid-column: 2;
+    }
+
+    #transaction-rows :global(.category-cell) {
+      grid-row: 2;
+      grid-column: 1;
+    }
+
+    #transaction-rows :global(.date-cell) {
+      width: auto;
+      grid-row: 2;
+      grid-column: 2;
       text-align: right;
     }
 
-    .table-wrap :global(.actions-cell) {
-      grid-column: 1 / -1;
-      grid-row: 4;
-      min-width: 0;
-      text-align: right;
+    #transaction-rows :global(.actions-cell) {
+      display: none;
     }
 
-    .page-footer {
-      align-items: flex-start;
-      flex-direction: column;
-      gap: 7px;
-    }
-  }
-
-  @media (max-width: 360px) {
-    .page-topbar {
-      align-items: flex-start;
-      flex-direction: column;
-      gap: 12px;
+    /* The form slides up from the bottom, within reach of a thumb. */
+    dialog {
+      max-width: none;
+      margin: auto 0 0;
+      border-width: 1px 0 0;
+      border-radius: 20px 20px 0 0;
     }
 
-    .history-panel {
-      padding-right: 12px;
-      padding-left: 12px;
+    dialog[open] {
+      animation: sheet-in 200ms ease-out;
+    }
+
+    dialog form {
+      padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+    }
+
+    .dialog-actions .button-primary {
+      flex: 1;
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .back-link,
-    .field-group input,
-    .field-group select,
-    .filter-control select,
-    .filter-control input,
-    .search-control input,
-    .button-primary,
-    .button-secondary {
-      transition: none;
-    }
-  }
-
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .transaction-panel {
-      background: #151d2b;
+  @keyframes sheet-in {
+    from {
+      transform: translateY(40px);
+      opacity: 0;
     }
   }
 </style>

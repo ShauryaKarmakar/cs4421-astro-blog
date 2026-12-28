@@ -49,99 +49,84 @@ const bankBalanceDay = bankBalanceDate && new Intl.DateTimeFormat('en-GB', {
   <body class="auth-page workspace-page dashboard-page">
     <WorkspaceLayout activePage="overview">
       <main class="workspace-content dashboard-main" id="overview">
-        <header class="topbar">
+        <header class="page-heading">
           <div class="welcome">
-            <p class="eyebrow">{today}</p>
-            <h1>Your money at a glance</h1>
-            <p class="topbar-subtitle">What came in, what went out, and what is left this month.</p>
+            <h1>Overview</h1>
+            <p class="muted">{today}</p>
+          </div>
+          <div class="page-actions">
+            <a class="button-secondary" href="/transactions/import">Import statement</a>
+            <a class="button-primary" href="/transactions#add">Add transaction</a>
           </div>
         </header>
 
         {needsRecoveryCode && (
-          <p class="recovery-notice">
+          <p class="notice important">
             <span>You have no recovery code, so a forgotten password would lock you out.</span>
-            <a href="/account">Create one now</a>
+            <a class="button-secondary" href="/account">Create one now</a>
           </p>
         )}
 
-        <p id="install-notice" class="recovery-notice" hidden>
+        <p id="install-notice" class="notice" hidden>
           <span>Add UniBudget to your home screen to open it like an app.</span>
           <span class="notice-actions">
-            <button id="install-now" type="button">Add it</button>
-            <button id="install-later" type="button">Not now</button>
+            <button id="install-now" class="button-secondary" type="button">Add it</button>
+            <button id="install-later" class="button-quiet" type="button">Not now</button>
           </span>
         </p>
 
         <section class="summary-section" aria-labelledby="summary-title">
-          <div class="section-heading">
-            <div>
-              <h2 id="summary-title">Your snapshot</h2>
-              <p>Your recorded income and expenses, in one place.</p>
-            </div>
-            <a class="summary-link" href="/transactions">View transaction history</a>
-          </div>
-
+          <h2 id="summary-title" class="sr-only">Your totals</h2>
           <div class="summary-grid">
             <article class="summary-card balance-card">
               <div class="metric-heading">
-                <span class="metric-icon balance-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M3 9h18M7 15h3" /></svg>
-                </span>
                 <span class="metric-label">Net balance</span>
               </div>
               <p class="metric-value" id="total-balance">—</p>
-              <p class="metric-note">All recorded income minus expenses</p>
+              <p class="metric-note">Income minus spending, all time</p>
             </article>
 
             <article class="summary-card">
               <div class="metric-heading">
-                <span class="metric-icon income-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
-                </span>
-                <span class="metric-label">Total income</span>
+                <span class="metric-label">Money in</span>
               </div>
               <p class="metric-value income-value" id="total-income">—</p>
-              <p class="metric-note">Across all recorded transactions</p>
+              <p class="metric-note">All time</p>
             </article>
 
             <article class="summary-card">
               <div class="metric-heading">
-                <span class="metric-icon expense-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><path d="M12 5v14M18 13l-6 6-6-6" /></svg>
-                </span>
-                <span class="metric-label">Total expenses</span>
+                <span class="metric-label">Money out</span>
               </div>
               <p class="metric-value expense-value" id="total-expenses">—</p>
-              <p class="metric-note">Across all recorded transactions</p>
+              <p class="metric-note">All time</p>
             </article>
           </div>
-          <p class="bank-balance">
+          <p class="notice bank-balance">
             {bankBalanceText
               ? <span>In your bank: <strong>{bankBalanceText}</strong> on {bankBalanceDay}</span>
-              : <span>Add your bank balance or import a statement to see how much you have.</span>}
-            <a href="/transactions/import">{bankBalanceText ? 'Update' : 'Import or add'}</a>
+              : <span>Add your bank balance to see how much you have.</span>}
+            <a class="button-quiet" href="/transactions/import">{bankBalanceText ? 'Update' : 'Add balance'}</a>
           </p>
           <div id="dashboard-load-state" class="dashboard-load-state" role="status" aria-live="polite">
             <span id="dashboard-load-message">Loading your transaction data…</span>
-            <button id="dashboard-retry" type="button" hidden>Try again</button>
+            <button id="dashboard-retry" class="button-secondary" type="button" hidden>Try again</button>
           </div>
         </section>
 
         <section class="budget-panel panel" aria-labelledby="budget-title">
-          <div class="budget-heading">
+          <div class="panel-heading">
             <div>
-              <p class="section-kicker">MONTHLY PLAN</p>
               <h2 id="budget-title">Monthly budget</h2>
-              <p>What you planned to spend this month, and what is left.</p>
+              
             </div>
-            <a id="budget-view-link" class="budget-view-link" href="/budgets">View budget details</a>
+            <a id="budget-view-link" class="button-quiet" href="/budgets">View budget details</a>
           </div>
-          <p id="budget-load-status" class="budget-load-status" role="status" aria-live="polite">Loading your monthly budget…</p>
-          <button id="budget-retry" class="budget-retry" type="button" hidden>Try again</button>
+          <p id="budget-load-status" class="message" role="status" aria-live="polite">Loading your monthly budget…</p>
+          <button id="budget-retry" class="button-secondary" type="button" hidden>Try again</button>
           <div id="dashboard-budget" class="dashboard-budget" hidden>
             <div class="budget-summary-heading">
               <div>
-                <p class="budget-card-kicker">TOTAL MONTHLY BUDGET</p>
                 <h3 class="budget-card-title">Overall spending</h3>
               </div>
               <span id="budget-status" class="budget-status">Loading</span>
@@ -188,8 +173,8 @@ const bankBalanceDay = bankBalanceDate && new Intl.DateTimeFormat('en-GB', {
           <article class="panel spending-panel" aria-labelledby="spending-title">
             <div class="panel-heading">
               <div>
-                <h2 id="spending-title">Income &amp; expenses</h2>
-                <p>Compare your totals across all recorded transactions.</p>
+                <h2 id="spending-title">Income and spending</h2>
+                
               </div>
               <span class="period-label">All time</span>
             </div>
@@ -218,9 +203,9 @@ const bankBalanceDay = bankBalanceDate && new Intl.DateTimeFormat('en-GB', {
               <ul id="category-list" class="category-list"></ul>
               <p id="category-empty" class="category-note" hidden>No spending recorded this month yet.</p>
             </div>
-            <div id="cashflow-empty" class="cashflow-empty" hidden>
-              <span class="empty-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h17" /><path d="m7 15 4-4 3 2 6-7" /></svg>
+            <div id="cashflow-empty" class="empty-state" hidden>
+              <span class="empty-mark" aria-hidden="true">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M4 19V5M4 19h17" /><path d="m7 15 4-4 3 2 6-7" /></svg>
               </span>
               <h3>No transaction activity yet</h3>
               <p>Your recorded income and expenses will appear here.</p>
@@ -231,30 +216,24 @@ const bankBalanceDay = bankBalanceDate && new Intl.DateTimeFormat('en-GB', {
             <div class="panel-heading">
               <div>
                 <h2 id="transactions-title">Recent transactions</h2>
-                <p>Your latest recorded activity.</p>
+                
               </div>
-              <a class="panel-link" href="/transactions">View all</a>
+              <a class="button-quiet" href="/transactions">View all</a>
             </div>
-            <p id="recent-status" class="recent-status" role="status" aria-live="polite">
+            <p id="recent-status" class="message" role="status" aria-live="polite">
               Loading recent transactions…
             </p>
-            <div id="recent-empty" class="transaction-empty" hidden>
-              <span class="empty-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3" /><path d="M8 8h8M8 12h5M8 16h3" /></svg>
+            <div id="recent-empty" class="empty-state" hidden>
+              <span class="empty-mark" aria-hidden="true">
+                <svg class="icon" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3" /><path d="M8 8h8M8 12h5M8 16h3" /></svg>
               </span>
               <h3>No transactions yet</h3>
               <p>Add your first income or expense to start building your history.</p>
             </div>
             <ul id="recent-list" class="recent-list" hidden></ul>
-            <a class="add-button" href="/transactions#transaction-form">
-              <span aria-hidden="true">+</span> Add transaction
-            </a>
           </article>
         </section>
 
-        <footer class="dashboard-footer">
-          <span>Figures are based on your recorded transactions.</span>
-        </footer>
       </main>
     </WorkspaceLayout>
     <script>
@@ -540,7 +519,7 @@ const bankBalanceDay = bankBalanceDate && new Intl.DateTimeFormat('en-GB', {
             upcoming ? 'Upcoming' : '',
             name.textContent === transaction.category ? '' : transaction.category,
             formatDate(transaction.transactionDate),
-          ].filter(Boolean).join(' · ');
+          ].filter(Boolean).join(', ');
           details.append(name, date);
 
           const amount = document.createElement('span');
@@ -572,7 +551,7 @@ const bankBalanceDay = bankBalanceDate && new Intl.DateTimeFormat('en-GB', {
             const name = document.createElement('span');
             name.textContent = category;
             const amount = document.createElement('strong');
-            amount.textContent = `${formatCurrency(cents)} · ${percent === 0 ? '<1' : percent}%`;
+            amount.textContent = `${formatCurrency(cents)} (${percent === 0 ? '<1' : percent}%)`;
             label.append(name, amount);
             const track = document.createElement('div');
             track.className = 'category-track';
@@ -683,7 +662,7 @@ const bankBalanceDay = bankBalanceDate && new Intl.DateTimeFormat('en-GB', {
           lastBudgetDate = getCalendarDateInTimeZone(new Date(), dashboardTimeZone);
         }
         budgetLoadStatus.hidden = false;
-        budgetLoadStatus.className = 'budget-load-status';
+        budgetLoadStatus.className = 'message';
         budgetLoadStatus.textContent = 'Loading your monthly budget…';
         if (budgetRetry) budgetRetry.hidden = true;
         budgetSummary.hidden = true;
@@ -693,7 +672,7 @@ const bankBalanceDay = bankBalanceDate && new Intl.DateTimeFormat('en-GB', {
             credentials: 'same-origin',
           });
           if (response.status === 401) {
-            budgetLoadStatus.className = 'budget-load-status error';
+            budgetLoadStatus.className = 'message error';
             budgetLoadStatus.textContent = 'Your session has expired. Please sign in again.';
             return;
           }
@@ -715,7 +694,7 @@ const bankBalanceDay = bankBalanceDate && new Intl.DateTimeFormat('en-GB', {
           lastBudgetDate = result.today;
           budgetLoadStatus.hidden = true;
         } catch (error) {
-          budgetLoadStatus.className = 'budget-load-status error';
+          budgetLoadStatus.className = 'message error';
           budgetLoadStatus.textContent = error instanceof Error
             ? error.message
             : 'Unable to load your monthly budget.';
@@ -801,924 +780,211 @@ const bankBalanceDay = bankBalanceDate && new Intl.DateTimeFormat('en-GB', {
   </body>
 </html>
 
+
 <style>
-  .notice-actions { display: flex; gap: 8px; }
-  .notice-actions button { min-height: 38px; padding: 0 12px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: transparent; color: var(--color-text-primary); cursor: pointer; font: inherit; font-weight: 600; }
-  .notice-actions button:first-child { border-color: var(--color-accent); }
-  .notice-actions button:focus-visible { outline: 3px solid var(--color-focus-ring); outline-offset: 2px; }
-
-  .bank-balance {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px 16px;
-    margin: 14px 0 0;
-    padding: 13px 18px;
-    border: 1px solid var(--glass-border);
-    border-radius: var(--radius-md);
-    background: var(--glass-surface);
-    color: var(--color-text-secondary);
-    font-size: 0.88rem;
-  }
-
-  .bank-balance strong {
-    color: var(--color-text-primary);
-    font-size: 1.05rem;
-  }
-
-  .bank-balance a {
-    color: var(--color-accent-hover);
-    font-weight: 600;
-  }
-
   .dashboard-main {
-    --border: var(--color-border);
-    --muted: var(--color-text-secondary);
-    --soft: var(--color-text-muted);
-    color: var(--color-text-primary);
-  }
-
-  .metric-icon svg,
-  .empty-icon svg {
-    width: 18px;
-    height: 18px;
-    flex: 0 0 auto;
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.7;
-  }
-
-  .topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 25px;
-    margin-bottom: 39px;
-  }
-
-  .welcome .eyebrow {
-    margin: 0 0 9px;
-    color: var(--color-text-muted);
-    font-size: 1rem;
-    font-weight: 600;
-    letter-spacing: 0.035em;
-  }
-
-  .dashboard-main h1 {
-    margin: 0;
-    color: var(--color-text-primary);
-    font-size: clamp(1.65rem, 3vw, 2.05rem);
-    font-weight: 600;
-    letter-spacing: -0.045em;
-    line-height: 1.2;
-  }
-
-  .topbar-subtitle {
-    margin: 8px 0 0;
-    color: var(--muted);
-    font-size: 0.87rem;
-  }
-
-  .summary-section {
-    margin-bottom: 25px;
-  }
-
-  .dashboard-main [hidden] {
-    display: none !important;
-  }
-
-  .section-heading,
-  .panel-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    display: grid;
+    align-content: start;
     gap: 16px;
   }
 
-  .section-heading {
-    margin-bottom: 17px;
+  .page-heading {
+    margin-bottom: 4px;
   }
 
-  .dashboard-main h2 {
-    margin: 0;
-    color: var(--color-text-primary);
-    font-size: 1rem;
-    font-weight: 600;
-    letter-spacing: -0.015em;
+  .notice-actions {
+    display: flex;
+    gap: 6px;
   }
 
-  .section-heading p,
-  .panel-heading p {
-    margin: 5px 0 0;
-    color: var(--soft);
-    font-size: 0.75rem;
-  }
-
-  .summary-link,
-  .panel-link {
-    display: inline-flex;
-    min-height: 34px;
-    align-items: center;
-    justify-content: center;
-    padding: 0 10px;
-    border: 1px solid rgba(91, 140, 255, 0.22);
-    border-radius: var(--radius-sm);
-    background: var(--color-accent-soft);
-    color: var(--color-accent-hover);
-    font-size: 0.68rem;
-    font-weight: 600;
-    text-decoration: none;
-    transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
-  }
-
-  .summary-link:hover,
-  .panel-link:hover {
-    border-color: rgba(91, 140, 255, 0.42);
-    background: rgba(91, 140, 255, 0.2);
-    color: #b3c9ff;
-  }
-
-  .summary-link:active,
-  .panel-link:active,
-  .add-button:active {
-    transform: translateY(0);
-    background: rgba(91, 140, 255, 0.24);
-  }
-
-  .summary-link:focus-visible,
-  .panel-link:focus-visible,
-  .add-button:focus-visible,
-  #dashboard-retry:focus-visible {
-    outline: 3px solid var(--color-focus-ring);
-    outline-offset: 3px;
+  .notice .button-secondary,
+  .notice .button-quiet {
+    min-height: 40px;
   }
 
   .summary-grid {
     display: grid;
+    gap: 16px;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 13px;
-  }
-
-  .summary-card,
-  .panel {
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    background:
-      linear-gradient(145deg, var(--glass-highlight), transparent 42%),
-      linear-gradient(150deg, var(--glass-surface-strong), var(--glass-surface));
-    box-shadow: var(--glass-shadow);
-    -webkit-backdrop-filter: blur(var(--glass-blur));
-    backdrop-filter: blur(var(--glass-blur));
   }
 
   .summary-card {
-    min-width: 0;
-    padding: 17px 17px 15px;
+    padding: 20px 22px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-panel);
+    background: var(--color-surface);
   }
 
-  .balance-card {
-    border-color: rgba(143, 177, 255, 0.2);
-    background:
-      linear-gradient(145deg, rgba(106, 148, 240, 0.13), transparent 60%),
-      linear-gradient(150deg, var(--glass-surface-strong), var(--glass-surface));
-  }
-
-  .metric-heading {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-  }
-
-  .metric-icon {
-    display: grid;
-    width: 30px;
-    height: 30px;
-    flex: 0 0 auto;
-    place-items: center;
-    border: 1px solid rgba(148, 163, 184, 0.11);
-    border-radius: 9px;
-    background: rgba(148, 163, 184, 0.06);
-    color: #9bacc0;
-  }
-
-  .metric-icon svg {
-    width: 16px;
-    height: 16px;
-  }
-
-  .balance-icon {
-    border-color: rgba(91, 140, 255, 0.2);
-    background: var(--color-accent-soft);
-    color: var(--color-accent-hover);
-  }
-
-  .income-icon {
-    border-color: rgba(52, 211, 153, 0.16);
-    background: rgba(52, 211, 153, 0.08);
-    color: var(--color-success);
-  }
-
-  .expense-icon {
-    color: var(--color-danger);
-  }
-
-  .metric-label {
-    overflow: hidden;
-    color: var(--color-text-secondary);
-    font-size: 0.73rem;
-    font-weight: 500;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .metric-value {
-    margin: 19px 0 5px;
-    color: var(--color-text-primary);
-    font-size: clamp(1.25rem, 2.3vw, 1.65rem);
-    font-weight: 600;
-    letter-spacing: -0.04em;
-    line-height: 1.1;
-  }
-
-  .metric-value.income-value {
-    color: var(--color-success);
-  }
-
-  .metric-value.expense-value {
-    color: var(--color-danger);
-  }
-
+  .metric-label,
   .metric-note {
-    margin: 0;
-    color: var(--color-text-muted);
-    font-size: 0.62rem;
-    line-height: 1.45;
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
+  }
+
+  .summary-card .metric-value {
+    margin: 4px 0 2px;
+    font-size: 1.625rem;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+
+  .summary-card .income-value {
+    color: var(--color-success);
+  }
+
+  .bank-balance {
+    margin-top: 16px;
+    color: var(--color-text-secondary);
+  }
+
+  .auth-page .bank-balance {
+    margin-top: 16px;
+    padding: 8px 8px 8px 22px;
+  }
+
+  .bank-balance strong {
+    color: var(--color-text-primary);
+    font-size: 1.0625rem;
+    font-variant-numeric: tabular-nums;
   }
 
   .dashboard-load-state {
     display: flex;
-    min-height: 22px;
     align-items: center;
-    justify-content: space-between;
     gap: 12px;
     margin-top: 12px;
     color: var(--color-text-secondary);
-    font-size: 0.7rem;
+    font-size: 0.9375rem;
   }
 
   .dashboard-load-state.error {
     color: var(--color-danger);
   }
 
-  #dashboard-retry {
-    min-height: 30px;
-    padding: 0 10px;
-    border: 1px solid rgba(91, 140, 255, 0.3);
-    border-radius: var(--radius-sm);
-    background: var(--color-accent-soft);
-    color: var(--color-accent-hover);
-    cursor: pointer;
-    font: inherit;
-    font-weight: 600;
-  }
-
-  #dashboard-retry:hover {
-    background: rgba(91, 140, 255, 0.2);
-  }
-
-  #dashboard-retry:active {
-    background: rgba(91, 140, 255, 0.26);
-  }
-
-  .content-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(340px, 1fr);
-    gap: 15px;
-  }
-
-  .panel {
-    min-width: 0;
-    padding: 20px;
-  }
-
   .panel-heading {
-    align-items: flex-start;
+    min-height: 44px;
+    margin: -8px 0 10px;
   }
 
-  .period-label {
-    flex: 0 0 auto;
-    padding: 5px 8px;
-    border: 1px solid rgba(148, 163, 184, 0.12);
-    border-radius: 7px;
-    color: #77869a;
-    font-size: 0.72rem;
-  }
-
-  .empty-icon {
-    display: grid;
-    width: 39px;
-    height: 39px;
-    place-items: center;
-    border: 1px solid rgba(91, 140, 255, 0.2);
-    border-radius: var(--radius-md);
-    background: var(--color-accent-soft);
-    color: var(--color-accent-hover);
-  }
-
-  .cashflow-content {
-    display: grid;
-    gap: 22px;
-    margin-top: 27px;
-  }
-
-  .cashflow-item {
-    display: grid;
-    gap: 9px;
-  }
-
-  .cashflow-label {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    color: #9caabe;
-    font-size: 0.75rem;
-  }
-
-  .cashflow-label strong {
-    color: #e5eaf2;
-    font-size: 0.82rem;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .cashflow-track {
-    height: 10px;
-    overflow: hidden;
-    border-radius: 999px;
-    background: rgba(148, 163, 184, 0.1);
-  }
-
-  .cashflow-bar {
-    display: block;
-    width: 0;
-    height: 100%;
-    border-radius: inherit;
-    transition: width 350ms ease;
-  }
-
-  .income-bar {
-    background: linear-gradient(90deg, #20b982, #5ce0ad);
-  }
-
-  .expense-bar {
-    background: linear-gradient(90deg, #e45f72, #ff9aa5);
-  }
-
-  .cashflow-note {
-    margin: 0;
-    color: #647287;
-    font-size: 0.64rem;
-  }
-
-  .budget-panel {
-    margin-bottom: 15px;
-    padding: clamp(20px, 3vw, 28px);
-  }
-
-  .budget-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 18px;
-  }
-
-  .budget-heading .section-kicker {
-    margin: 0 0 7px;
-    color: var(--color-accent-hover);
-    font-size: 0.61rem;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-  }
-
-  .budget-heading h2 {
-    margin: 0;
-    color: var(--color-text-primary);
-    font-size: 1.12rem;
-    font-weight: 600;
-    letter-spacing: -0.025em;
-  }
-
-  .budget-heading p:last-child {
-    margin: 6px 0 0;
-    color: var(--color-text-secondary);
-    font-size: 0.76rem;
-  }
-
-  .budget-view-link {
-    display: inline-flex;
-    min-height: 36px;
-    flex: 0 0 auto;
-    align-items: center;
-    justify-content: center;
-    padding: 0 11px;
-    border: 1px solid rgba(91, 140, 255, 0.3);
-    border-radius: var(--radius-sm);
-    background: var(--color-accent-soft);
-    color: var(--color-accent-hover);
-    font-size: 0.7rem;
-    font-weight: 650;
-    text-decoration: none;
-    transition: background-color 150ms ease, border-color 150ms ease;
-  }
-
-  .budget-view-link:hover {
-    border-color: rgba(91, 140, 255, 0.5);
-    background: rgba(91, 140, 255, 0.2);
-  }
-
-  .budget-view-link:focus-visible,
-  .budget-retry:focus-visible {
-    outline: 3px solid var(--color-focus-ring);
-    outline-offset: 3px;
-  }
-
-  .budget-load-status {
-    min-height: 1.3em;
-    margin: 15px 0 0;
-    color: var(--color-text-secondary);
-    font-size: 0.76rem;
-    line-height: 1.45;
-  }
-
-  .budget-load-status.error {
-    color: #fca5a5;
-  }
-
-  .budget-retry {
-    min-height: 35px;
-    margin-top: 9px;
-    padding: 0 12px;
-    border: 1px solid rgba(91, 140, 255, 0.3);
-    border-radius: var(--radius-sm);
-    background: var(--color-accent-soft);
-    color: var(--color-accent-hover);
-    cursor: pointer;
-    font: inherit;
-    font-size: 0.74rem;
-    font-weight: 650;
-  }
-
-  .budget-retry:hover {
-    background: rgba(91, 140, 255, 0.2);
-  }
-
-  .dashboard-budget {
-    margin-top: 17px;
-    padding: 20px;
-    border: 1px solid rgba(173, 193, 226, 0.1);
-    border-radius: 14px;
-    background:
-      linear-gradient(145deg, rgba(255, 255, 255, 0.035), transparent 60%),
-      rgba(8, 13, 24, 0.34);
-  }
-
-  .dashboard-budget[hidden] {
+  .budget-panel .budget-card-title {
     display: none;
   }
 
   .budget-summary-heading {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 14px;
+    float: right;
   }
 
-  .budget-card-kicker {
-    margin: 0 0 5px;
-    color: var(--color-text-muted);
-    font-size: 0.59rem;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-  }
-
-  .budget-card-title {
-    margin: 0;
-    color: var(--color-text-primary);
-    font-size: 0.97rem;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-  }
-
-  .budget-status {
-    display: inline-flex;
-    flex: 0 0 auto;
-    align-items: center;
-    gap: 7px;
-    padding: 6px 10px;
-    border: 1px solid rgba(148, 163, 184, 0.16);
-    border-radius: var(--radius-pill);
-    background: rgba(148, 163, 184, 0.055);
-    color: #b3bfce;
-    font-size: 0.67rem;
-    font-weight: 650;
-    line-height: 1.25;
-  }
-
-  .budget-status::before {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: currentColor;
-    content: '';
-  }
-
-  .budget-status.under {
-    border-color: rgba(52, 211, 153, 0.22);
-    background: rgba(52, 211, 153, 0.07);
-    color: #6ee7b7;
-  }
-
-  .budget-status.near {
-    border-color: rgba(251, 191, 36, 0.22);
-    background: rgba(251, 191, 36, 0.07);
-    color: #fcd34d;
-  }
-
-  .budget-status.over,
-  .budget-status.negative-available {
-    border-color: rgba(248, 113, 113, 0.22);
-    background: rgba(248, 113, 113, 0.07);
-    color: #fca5a5;
-  }
-
-  .budget-balance {
-    margin-top: 21px;
-  }
-
-  .budget-balance-label,
-  .budget-balance-note {
-    margin: 0;
-    color: var(--color-text-secondary);
-    font-size: 0.76rem;
-  }
-
-  .budget-balance-value {
-    margin: 5px 0 4px;
-    color: #f3f6fb;
-    font-size: clamp(2.1rem, 5vw, 3.15rem);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.06em;
-    line-height: 1.08;
-    overflow-wrap: anywhere;
-  }
-
-  .budget-balance.is-negative .budget-balance-value {
-    color: #fca5a5;
-  }
-
-  .budget-balance-note {
-    color: var(--color-text-muted);
-    font-size: 0.69rem;
-  }
-
-  .budget-metrics {
+  .content-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0;
-    margin: 20px 0 0;
-    padding: 15px 0;
-    border-top: 1px solid var(--color-border);
-    border-bottom: 1px solid var(--color-border);
+    gap: 16px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .budget-metric {
-    display: grid;
-    min-width: 0;
-    align-content: start;
-    gap: 7px;
-    padding: 0 14px;
-    border-left: 1px solid var(--color-border);
-  }
-
-  .budget-metric:first-child {
-    padding-left: 0;
-    border-left: 0;
-  }
-
-  .budget-metric:last-child {
-    padding-right: 0;
-  }
-
-  .budget-metric-label {
+  .period-label {
     color: var(--color-text-muted);
-    font-size: 0.66rem;
-    line-height: 1.35;
+    font-size: 0.875rem;
   }
 
-  .budget-metric-value {
-    margin: 0;
-    overflow-wrap: anywhere;
-    color: #e8edf5;
-    font-size: clamp(0.86rem, 1.3vw, 1.03rem);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.025em;
-  }
-
-  .budget-progress-section {
+  .cashflow-content {
     display: grid;
-    gap: 9px;
-    margin-top: 17px;
-  }
-
-  .budget-progress-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
     gap: 16px;
   }
 
-  .budget-progress-caption {
-    color: var(--color-text-secondary);
-    font-size: 0.72rem;
-    font-weight: 550;
-  }
-
-  .budget-progress-value {
-    margin: 0;
-    color: var(--color-text-primary);
-    font-size: 0.73rem;
-    font-weight: 650;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .budget-progress {
-    display: block;
-    width: 100%;
-    height: 7px;
-    overflow: hidden;
-    border: 0;
-    border-radius: var(--radius-pill);
-    background: rgba(148, 163, 184, 0.11);
-    appearance: none;
-  }
-
-  .budget-progress::-webkit-progress-bar {
-    border-radius: var(--radius-pill);
-    background: rgba(148, 163, 184, 0.11);
-  }
-
-  .budget-progress::-webkit-progress-value {
-    border-radius: var(--radius-pill);
-    background: linear-gradient(90deg, #26b985, #4bd4a2);
-    transition: width 220ms ease;
-  }
-
-  .budget-progress.near::-webkit-progress-value {
-    background: linear-gradient(90deg, #d79c2d, #f4c65c);
-  }
-
-  .budget-progress.over::-webkit-progress-value {
-    background: linear-gradient(90deg, #d9586a, #f0808d);
-  }
-
-  .budget-progress::-moz-progress-bar {
-    border-radius: var(--radius-pill);
-    background: #34d399;
-  }
-
-  .budget-progress.near::-moz-progress-bar {
-    background: #fbbf24;
-  }
-
-  .budget-progress.over::-moz-progress-bar {
-    background: #f87171;
-  }
-
-  .budget-progress-note {
-    margin: 0;
-    color: var(--color-text-muted);
-    font-size: 0.67rem;
-    line-height: 1.4;
-  }
-
-  .rollover-explanation {
-    margin: 15px 2px 0;
-    color: var(--color-text-muted);
-    font-size: 0.69rem;
-    line-height: 1.55;
-  }
-
-  .rollover-explanation strong {
-    color: #c8d2e0;
-    font-weight: 600;
-  }
-
-  .recovery-notice {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px 16px;
-    margin: 0 0 25px;
-    padding: 13px 16px;
-    border: 1px solid rgba(251, 191, 36, 0.3);
-    border-radius: var(--radius-md);
-    background: rgba(251, 191, 36, 0.07);
-    color: var(--color-text-primary);
-    font-size: 0.82rem;
-  }
-
-  .recovery-notice a {
-    color: var(--color-accent-hover);
-    font-weight: 600;
-  }
-
-  .category-spending {
-    margin-top: 26px;
-    padding-top: 20px;
-    border-top: 1px solid var(--color-border);
-  }
-
-  .category-spending h3 {
-    margin: 0 0 15px;
-    color: var(--color-text-primary);
-    font-size: 0.86rem;
-    font-weight: 600;
-  }
-
-  .category-list {
-    display: grid;
-    gap: 14px;
-    margin: 0;
-    padding: 15px 0 0;
-    list-style: none;
-  }
-
+  .cashflow-label,
   .category-list :global(.category-label) {
     display: flex;
     justify-content: space-between;
     gap: 12px;
     margin-bottom: 6px;
-    color: var(--color-text-secondary);
-    font-size: 0.78rem;
+    font-size: 0.9375rem;
   }
 
-  .category-list :global(.category-label span) {
-    overflow-wrap: anywhere;
-  }
-
-  .category-list :global(.category-label strong) {
-    color: var(--color-text-primary);
+  .cashflow-label strong,
+  .category-list :global(strong) {
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
 
+  .cashflow-track,
   .category-list :global(.category-track) {
+    height: 8px;
     overflow: hidden;
-    height: 7px;
     border-radius: 999px;
-    background: rgba(148, 163, 184, 0.12);
+    background: #263145;
   }
 
+  .cashflow-bar,
   .category-list :global(.category-track span) {
     display: block;
     height: 100%;
-    border-radius: inherit;
-    background: var(--color-accent);
+    border-radius: 999px;
+    background: #6d9bff;
+  }
+
+  .income-bar {
+    background: var(--color-success);
+  }
+
+  .category-spending {
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .category-list {
+    display: grid;
+    margin: 14px 0 0;
+    padding: 0;
+    gap: 14px;
+    list-style: none;
   }
 
   .category-note {
-    margin: 0;
-    color: var(--color-text-muted);
-    font-size: 0.78rem;
-  }
-
-  .cashflow-empty {
-    display: grid;
-    min-height: 185px;
-    align-content: center;
-    justify-items: center;
-    padding: 18px;
-    text-align: center;
-  }
-
-  .cashflow-empty .empty-icon {
-    margin-bottom: 12px;
-    border-color: rgba(148, 163, 184, 0.13);
-    background: rgba(148, 163, 184, 0.06);
-    color: #8b9aaf;
-  }
-
-  .cashflow-empty h3 {
-    margin: 0;
-    color: #dce3ed;
-    font-size: 0.8rem;
-    font-weight: 600;
-  }
-
-  .cashflow-empty p {
-    margin: 6px 0 0;
-    color: #78869a;
-    font-size: 0.7rem;
-  }
-
-  .recent-status {
-    min-height: 190px;
-    align-content: center;
-    margin: 0;
-    color: #8795a9;
-    font-size: 0.72rem;
-    text-align: center;
-  }
-
-  .transaction-empty {
-    display: grid;
-    min-height: 195px;
-    align-content: center;
-    justify-items: center;
-    padding: 20px 12px 15px;
-    text-align: center;
-  }
-
-  .empty-icon {
-    width: 42px;
-    height: 42px;
-    margin-bottom: 14px;
-    border-color: rgba(148, 163, 184, 0.13);
-    background: rgba(148, 163, 184, 0.06);
-    color: #8b9aaf;
-  }
-
-  .dashboard-main h3 {
-    margin: 0;
-    color: #dce3ed;
-    font-size: 0.8rem;
-    font-weight: 600;
-  }
-
-  .transaction-empty p {
-    max-width: 255px;
-    margin: 6px 0 0;
-    color: #78869a;
-    font-size: 0.7rem;
-    line-height: 1.55;
+    margin-top: 8px;
+    color: var(--color-text-secondary);
+    font-size: 0.9375rem;
   }
 
   .recent-list {
-    display: grid;
-    gap: 0;
-    margin: 9px 0 18px;
+    margin: 0;
     padding: 0;
     list-style: none;
   }
 
   .recent-list :global(.recent-row) {
-    display: grid;
-    min-width: 0;
-    grid-template-columns: minmax(0, 1fr) max-content;
+    display: flex;
     align-items: center;
-    column-gap: clamp(18px, 2.4vw, 30px);
-    padding: 14px 6px;
-    border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+    justify-content: space-between;
+    gap: 14px;
+    padding: 12px 0;
+    border-top: 1px solid var(--color-border);
   }
 
-  .recent-list :global(.recent-row:last-child) {
-    border-bottom: 0;
+  .recent-list :global(.recent-row:first-child) {
+    padding-top: 0;
+    border-top: 0;
   }
 
   .recent-list :global(.recent-details) {
     display: grid;
     min-width: 0;
-    gap: 4px;
   }
 
   .recent-list :global(.recent-name) {
     overflow: hidden;
-    color: var(--color-text-primary);
-    font-size: 0.82rem;
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .recent-list :global(.recent-date) {
-    overflow: hidden;
-    color: #8d9aae;
-    font-size: 0.72rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
   }
 
   .recent-list :global(.recent-amount) {
-    justify-self: end;
-    padding-left: 4px;
-    color: #dfe6ef;
-    font-size: 0.8rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -1728,218 +994,53 @@ const bankBalanceDay = bankBalanceDate && new Intl.DateTimeFormat('en-GB', {
     color: var(--color-success);
   }
 
-  .recent-list :global(.recent-amount.expense) {
-    color: var(--color-danger);
-  }
-
-  .add-button {
-    display: inline-flex;
-    width: 100%;
-    min-height: 42px;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    border: 1px solid rgba(91, 140, 255, 0.22);
-    border-radius: var(--radius-sm);
-    background: var(--color-accent-soft);
-    color: var(--color-accent-hover);
-    font: inherit;
-    font-size: 0.73rem;
-    font-weight: 600;
-    text-decoration: none;
-    transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
-  }
-
-  .add-button:hover {
-    transform: translateY(-1px);
-    border-color: rgba(91, 140, 255, 0.42);
-    background: rgba(91, 140, 255, 0.2);
-    color: #b3c9ff;
-  }
-
-  .add-button span {
-    font-size: 1.05rem;
-    line-height: 1;
-  }
-
-  .dashboard-footer {
-    display: flex;
-    justify-content: space-between;
-    gap: 15px;
-    margin-top: 23px;
-    padding: 15px 2px 0;
-    border-top: 1px solid rgba(148, 163, 184, 0.09);
-    color: #657287;
-    font-size: 0.64rem;
-  }
-
-  .dashboard-footer span:first-child {
-    color: #8390a2;
-  }
-
-  @media (max-width: 1120px) {
-    .summary-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
+  @media (max-width: 960px) {
     .content-grid {
       grid-template-columns: minmax(0, 1fr);
     }
   }
 
   @media (max-width: 720px) {
-    .topbar {
-      align-items: flex-start;
-      margin-bottom: 30px;
+    .page-actions {
+      display: grid;
+      width: 100%;
+      grid-template-columns: 1fr 1fr;
     }
 
-  }
-
-  @media (max-width: 480px) {
-    .topbar {
-      flex-wrap: wrap;
-      gap: 16px;
-    }
-
-    .section-heading {
-      align-items: flex-start;
-    }
-
-    .section-heading p {
-      max-width: 220px;
-    }
-
-    .budget-heading {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 13px;
-    }
-
-    .budget-panel {
-      padding: 18px 15px;
-    }
-
-    .budget-view-link {
-      min-height: 42px;
-    }
-
-    .dashboard-budget {
-      padding: 16px 14px;
-    }
-
-    .budget-summary-heading {
-      align-items: flex-start;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .budget-balance {
-      margin-top: 17px;
-    }
-
-    .budget-metrics {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 15px 0;
-      padding: 15px 0;
-    }
-
-    .budget-metric {
-      padding: 0 10px;
-    }
-
-    .budget-metric:nth-child(odd) {
-      padding-left: 0;
-      border-left: 0;
-    }
-
-    .budget-metric:nth-child(even) {
-      padding-right: 0;
-    }
-
-    .budget-metric-value {
-      font-size: 0.92rem;
-    }
-
-    .summary-link {
-      flex: 0 0 auto;
+    .page-actions > a {
       padding: 0 8px;
-      font-size: 0.62rem;
     }
 
+    /* Net balance leads; money in and out share the next row. */
     .summary-grid {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 9px;
+      gap: 10px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .balance-card {
+      grid-column: 1 / -1;
     }
 
     .summary-card {
-      padding: 14px 12px;
-    }
-
-    .metric-heading {
-      gap: 7px;
-    }
-
-    .metric-icon {
-      width: 27px;
-      height: 27px;
-    }
-
-    .metric-label {
-      font-size: 0.66rem;
-    }
-
-    .metric-value {
-      margin-top: 16px;
-    }
-
-    .metric-note {
-      font-size: 0.58rem;
-    }
-
-    .panel {
       padding: 16px;
     }
 
-    .recent-list :global(.recent-row) {
-      column-gap: 12px;
-      padding-right: 4px;
-      padding-left: 4px;
+    .summary-card:not(.balance-card) .metric-value {
+      font-size: 1.25rem;
     }
 
-    .recent-list :global(.recent-amount) {
-      font-size: 0.74rem;
+    .balance-card .metric-value {
+      font-size: 2rem;
     }
 
-    .recent-list :global(.recent-date) {
-      font-size: 0.68rem;
+    .auth-page .bank-balance {
+      margin-top: 10px;
+      padding-left: 16px;
+      flex-wrap: nowrap;
     }
 
-    .dashboard-footer {
-      flex-direction: column;
-      gap: 5px;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .summary-link,
-    .panel-link,
-    .cashflow-bar,
-    .add-button {
-      transition: none;
-    }
-  }
-
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .summary-card,
-    .panel {
-      background: #151d2b;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .budget-view-link,
-    .budget-progress::-webkit-progress-value {
-      transition: none;
+    .bank-balance a {
+      flex: 0 0 auto;
     }
   }
 </style>

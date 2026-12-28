@@ -37,7 +37,7 @@ const guides = [
     It opens full screen like an app and always stays up to date. On Android you can also share a bank statement
     straight to it.
   </p>
-  <button id="install-button" type="button">Add to home screen</button>
+  <button id="install-button" class="button-secondary" type="button">Add to home screen</button>
   <p id="install-status" role="status"></p>
   <div id="install-steps" hidden>
     {guides.map((guide) => (
@@ -85,12 +85,40 @@ const guides = [
 </script>
 
 <style>
-  .install p { margin: 0 0 14px; color: var(--color-text-secondary); font-size: 0.85rem; line-height: 1.55; }
-  .install #install-status:empty { display: none; }
-  .install button { min-height: 43px; padding: 0 16px; border: 1px solid rgba(165, 192, 255, 0.62); border-radius: var(--radius-sm); background: linear-gradient(135deg, #5a80d6, #466fc1); color: #fff; cursor: pointer; font: inherit; font-size: 0.82rem; font-weight: 700; }
-  .install button:focus-visible, .install summary:focus-visible { outline: 3px solid var(--color-focus-ring); outline-offset: 2px; }
-  #install-steps { margin-top: 16px; }
-  .install details { border-top: 1px solid var(--color-border); }
-  .install summary { padding: 11px 0; color: var(--color-text-primary); cursor: pointer; font-size: 0.88rem; font-weight: 600; }
-  .install ol { margin: 0 0 14px; padding-left: 22px; color: var(--color-text-secondary); font-size: 0.86rem; line-height: 1.7; }
+  .install > #install-text {
+    margin-bottom: 16px;
+    color: var(--color-text-secondary);
+    font-size: 0.9375rem;
+  }
+
+  :global(.auth-page) #install-status:empty {
+    display: none;
+  }
+
+  #install-steps {
+    margin-top: 18px;
+  }
+
+  details {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .install > p {
+    color: var(--color-text-secondary);
+    font-size: 0.9375rem;
+  }
+
+  summary {
+    padding: 13px 0;
+    cursor: pointer;
+    font-weight: 600;
+  }
+
+  ol {
+    margin: 0 0 16px;
+    padding-left: 22px;
+    color: var(--color-text-secondary);
+    font-size: 0.9375rem;
+    line-height: 1.7;
+  }
 </style>

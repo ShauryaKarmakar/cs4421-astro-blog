@@ -1,4 +1,6 @@
 ---
+import WorkspaceAccount from '@/components/WorkspaceAccount.astro';
+
 interface Props {
   activePage: 'overview' | 'transactions' | 'budgets' | 'account';
 }
@@ -6,14 +8,13 @@ interface Props {
 const { activePage } = Astro.props;
 ---
 
-<aside class="workspace-sidebar" aria-label="Main navigation">
+<aside class="workspace-sidebar" aria-label="UniBudget">
   <a class="brand" href="/" aria-label="UniBudget home">
-    <span class="brand-mark" aria-hidden="true">u</span>
+    <img src="/favicon.svg" alt="" width="32" height="32" />
     <span>UniBudget</span>
   </a>
 
-  <p class="nav-label">Workspace</p>
-  <nav aria-label="Workspace">
+  <nav aria-label="Main">
     <ul class="sidebar-nav">
       <li>
         <a
@@ -21,8 +22,7 @@ const { activePage } = Astro.props;
           href="/dashboard"
           aria-current={activePage === 'overview' ? 'page' : undefined}
         >
-          {activePage === 'overview' && <span class="nav-indicator" aria-hidden="true"></span>}
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /></svg>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /></svg>
           <span>Overview</span>
         </a>
       </li>
@@ -32,8 +32,7 @@ const { activePage } = Astro.props;
           href="/transactions"
           aria-current={activePage === 'transactions' ? 'page' : undefined}
         >
-          {activePage === 'transactions' && <span class="nav-indicator" aria-hidden="true"></span>}
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v13H4z" /><path d="M8 9h8M8 13h5" /></svg>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h13M7 12h13M7 17h13M3.5 7h.01M3.5 12h.01M3.5 17h.01" /></svg>
           <span>Transactions</span>
         </a>
       </li>
@@ -43,8 +42,7 @@ const { activePage } = Astro.props;
           href="/budgets"
           aria-current={activePage === 'budgets' ? 'page' : undefined}
         >
-          {activePage === 'budgets' && <span class="nav-indicator" aria-hidden="true"></span>}
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h17" /><path d="m7 15 4-4 3 2 6-7" /></svg>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z" /><path d="M16 3.5A9 9 0 0 1 20.5 8H16z" /></svg>
           <span>Budgets</span>
         </a>
       </li>
@@ -54,21 +52,14 @@ const { activePage } = Astro.props;
           href="/account"
           aria-current={activePage === 'account' ? 'page' : undefined}
         >
-          {activePage === 'account' && <span class="nav-indicator" aria-hidden="true"></span>}
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 20c1.4-3.6 4.4-5.5 8-5.5s6.6 1.9 8 5.5" /></svg>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 20c1.4-3.6 4.4-5.5 8-5.5s6.6 1.9 8 5.5" /></svg>
           <span>Account</span>
         </a>
       </li>
     </ul>
   </nav>
 
-  <div class="sidebar-bottom">
-    <div class="sidebar-note">
-      <span class="note-orb" aria-hidden="true"></span>
-      <p>Your money, with more clarity.</p>
-    </div>
-    <span class="sidebar-caption">PERSONAL FINANCE, MADE SIMPLE</span>
-  </div>
+  <WorkspaceAccount />
 </aside>
 
 <style>
@@ -76,268 +67,103 @@ const { activePage } = Astro.props;
     position: sticky;
     top: 0;
     display: flex;
-    width: 100%;
-    min-width: 0;
     height: 100vh;
-    min-height: 620px;
     flex-direction: column;
-    padding: 29px 18px 21px;
-    border-right: 1px solid var(--glass-border);
-    background:
-      linear-gradient(180deg, rgba(21, 31, 48, 0.62), rgba(10, 15, 24, 0.82));
-    -webkit-backdrop-filter: blur(var(--glass-blur));
-    backdrop-filter: blur(var(--glass-blur));
+    padding: 28px 14px 14px;
+    border-right: 1px solid var(--color-border);
+    background: #0e141e;
   }
 
-  .brand {
-    display: flex;
-    width: fit-content;
-    align-items: center;
-    gap: 11px;
-    margin: 0 0 51px 5px;
-    color: var(--color-text-primary);
-    font-size: 1.04rem;
-    font-weight: 700;
-    letter-spacing: -0.035em;
-    text-decoration: none;
-  }
-
-  .brand:hover {
-    color: var(--color-text-primary);
-  }
-
-  .brand-mark {
-    display: grid;
-    width: 34px;
-    height: 34px;
-    place-items: center;
-    border: 1px solid rgba(52, 211, 153, 0.4);
-    border-radius: var(--radius-md);
-    background: linear-gradient(145deg, rgba(52, 211, 153, 0.2), rgba(52, 211, 153, 0.05));
-    color: var(--color-accent-secondary);
-    font-size: 1.25rem;
-    line-height: 1;
-  }
-
-  .nav-label {
-    margin: 0 0 12px 11px;
-    color: var(--color-text-muted);
-    font-size: 0.68rem;
-    font-weight: 700;
-    letter-spacing: 0.13em;
-    text-transform: uppercase;
-  }
-
-  nav {
-    width: 100%;
+  .workspace-sidebar .brand {
+    margin: 0 0 28px 10px;
   }
 
   .sidebar-nav {
     display: grid;
-    gap: var(--space-1);
     margin: 0;
     padding: 0;
+    gap: 4px;
     list-style: none;
   }
 
-  .nav-item {
-    position: relative;
-    isolation: isolate;
+  :global(.auth-page) .nav-item {
     display: flex;
     min-height: 44px;
     align-items: center;
-    gap: var(--space-3);
-    padding: 0 11px;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
+    gap: 12px;
+    padding: 0 12px;
+    border-radius: var(--radius-control);
     color: var(--color-text-secondary);
-    font-size: 0.84rem;
-    font-weight: 500;
+    font-size: 0.9375rem;
+    font-weight: 600;
     text-decoration: none;
   }
 
-  .nav-indicator {
-    position: absolute;
-    z-index: -1;
-    inset: 0;
-    border: 1px solid rgba(189, 207, 238, 0.2);
-    border-radius: inherit;
-    background:
-      linear-gradient(145deg, rgba(255, 255, 255, 0.085), transparent 58%),
-      linear-gradient(110deg, rgba(104, 151, 255, 0.16), rgba(104, 151, 255, 0.075));
-    box-shadow:
-      0 5px 16px rgba(0, 0, 0, 0.15),
-      inset 0 1px rgba(255, 255, 255, 0.09);
-    view-transition-name: workspace-nav-indicator;
-    pointer-events: none;
+  :global(.auth-page) .nav-item.active {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-text);
   }
 
-  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .nav-indicator {
-      background-color: rgba(38, 53, 78, 0.28);
-      -webkit-backdrop-filter: blur(12px);
-      backdrop-filter: blur(12px);
+  @media (hover: hover) {
+    :global(.auth-page) .nav-item:not(.active):hover {
+      background: var(--color-surface);
+      color: var(--color-text-primary);
     }
   }
 
-  .nav-item > svg,
-  .nav-item > span:not(.nav-indicator) {
-    position: relative;
-    z-index: 1;
-  }
-
-  .nav-item svg {
-    width: 18px;
-    height: 18px;
-    flex: 0 0 auto;
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.7;
-  }
-
-  a.nav-item:hover {
-    background: rgba(255, 255, 255, 0.045);
-    color: var(--color-text-primary);
-  }
-
-  a.nav-item:active {
-    background: rgba(255, 255, 255, 0.075);
-  }
-
-  a.nav-item:focus-visible,
-  .brand:focus-visible {
-    outline: 3px solid var(--color-focus-ring);
-    outline-offset: 3px;
-  }
-
-  .nav-item.active {
-    border-color: transparent;
-    background: transparent;
-    color: var(--color-accent-hover);
-    font-weight: 600;
-  }
-
-  .nav-item.active svg {
-    color: var(--color-accent-hover);
-  }
-
-  .sidebar-bottom {
-    margin-top: auto;
-  }
-
-  .sidebar-note {
-    position: relative;
-    overflow: hidden;
-    margin: 0 2px 21px;
-    padding: 18px 15px;
-    border: 1px solid var(--glass-border);
-    border-radius: var(--radius-md);
-    background:
-      linear-gradient(145deg, rgba(104, 151, 255, 0.09), transparent 72%),
-      var(--glass-surface);
-  }
-
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .workspace-sidebar {
-      background: #0d1420;
-    }
-  }
-
-  .note-orb {
-    position: absolute;
-    top: -23px;
-    right: -14px;
-    width: 70px;
-    height: 70px;
-    border: 1px solid rgba(52, 211, 153, 0.16);
-    border-radius: 50%;
-    box-shadow: 0 0 0 10px rgba(52, 211, 153, 0.025), 0 0 0 20px rgba(52, 211, 153, 0.02);
-  }
-
-  .sidebar-note p {
-    position: relative;
-    max-width: 130px;
-    margin: 0;
-    color: var(--color-text-secondary);
-    font-size: 0.76rem;
-    line-height: 1.6;
-  }
-
-  .sidebar-caption {
-    display: block;
-    padding-left: 8px;
-    color: var(--color-text-muted);
-    font-size: 0.57rem;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-  }
-
+  /* On a phone the menu is a tab bar along the bottom, where a thumb can reach it. */
   @media (max-width: 720px) {
     .workspace-sidebar {
       position: static;
-      display: block;
-      width: 100%;
       height: auto;
-      min-height: 0;
-      padding: 14px var(--workspace-content-gutter) 12px;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 60px;
+      padding: 8px 16px;
+      padding-top: calc(8px + env(safe-area-inset-top));
       border-right: 0;
       border-bottom: 1px solid var(--color-border);
     }
 
-    .brand {
-      margin: 0 0 13px;
-      font-size: 1rem;
-    }
-
-    .nav-label,
-    .sidebar-bottom {
-      display: none;
+    .workspace-sidebar .brand {
+      margin: 0;
     }
 
     nav {
-      overflow-x: auto;
-      scrollbar-width: thin;
+      position: fixed;
+      z-index: 40;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      padding-bottom: env(safe-area-inset-bottom);
+      border-top: 1px solid var(--color-border);
+      background: #0e141e;
     }
 
     .sidebar-nav {
-      display: flex;
-      width: max-content;
-      min-width: 100%;
-      gap: 5px;
+      height: var(--tabbar-height);
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0;
     }
 
-    .sidebar-nav li {
-      flex: 0 0 auto;
-    }
-
-    .nav-item {
-      min-height: 38px;
-      gap: 8px;
-      padding: 0 10px;
+    :global(.auth-page) .nav-item {
+      height: 100%;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+      padding: 0;
+      border-radius: 0;
       font-size: 0.75rem;
     }
 
-    .nav-item svg {
-      width: 16px;
-      height: 16px;
-    }
-  }
-
-  @media (max-width: 480px) {
-    /* All four links fit a phone without sideways scrolling. */
-    .nav-item svg {
-      display: none;
+    :global(.auth-page) .nav-item.active {
+      background: none;
     }
 
-    .sidebar-nav {
-      justify-content: space-between;
-      gap: 2px;
-    }
-
-    .nav-item {
-      padding: 0 9px;
+    :global(.auth-page) .nav-item svg {
+      width: 23px;
+      height: 23px;
     }
   }
 </style>
