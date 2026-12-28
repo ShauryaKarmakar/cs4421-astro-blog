@@ -1,36 +1,8 @@
 /*
   The look of the app itself: every page behind the login, plus logging in and signing up.
-  Pages use these parts instead of styling their own buttons, fields and panels.
+  Pages use these parts instead of styling their own fields and panels. Colours and
+  buttons, which the public pages share, are in global.css.
 */
-@import '@fontsource-variable/figtree';
-
-:root {
-	--color-page: #0b1018;
-	--color-surface: #131a26;
-	--color-surface-raised: #1b2433;
-	--color-surface-input: #0e141e;
-	--color-text-primary: #eef2f8;
-	--color-text-secondary: #a9b5c7;
-	--color-text-muted: #8a98ad;
-	--color-border: #243044;
-	--color-border-strong: #36455e;
-	--color-accent: #2563eb;
-	--color-accent-pressed: #1d4fc4;
-	--color-accent-text: #8ab0ff;
-	--color-accent-soft: #16243f;
-	--color-success: #3ecf8e;
-	--color-warning: #f0b95a;
-	--color-danger: #ff8a8a;
-	--color-focus-ring: #8ab0ff;
-	--radius-control: 10px;
-	--radius-panel: 16px;
-	--control-height: 44px;
-	--sidebar-width: 232px;
-	--tabbar-height: 62px;
-	--gutter: clamp(16px, 3.4vw, 44px);
-	/* A down arrow for dropdowns, so they look the same in every browser. */
-	--chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23a9b5c7' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
-}
 
 /* Base ------------------------------------------------------------------ */
 
@@ -45,7 +17,6 @@ body.auth-page {
 	background: var(--color-page);
 	color: var(--color-text-primary);
 	color-scheme: dark;
-	font-family: 'Figtree Variable', system-ui, sans-serif;
 	font-size: 16px;
 	line-height: 1.5;
 	-webkit-font-smoothing: antialiased;
@@ -85,7 +56,8 @@ body.auth-page {
 	margin: 0;
 }
 
-.auth-page a {
+/* No extra weight, so that buttons and menu links keep their own colours. */
+:where(.auth-page) a {
 	color: var(--color-accent-text);
 }
 
@@ -117,112 +89,6 @@ body.auth-page {
 
 .money.income {
 	color: var(--color-success);
-}
-
-/* Buttons ---------------------------------------------------------------- */
-
-.auth-page :is(.button-primary, .button-secondary, .button-quiet, .button-danger) {
-	display: inline-flex;
-	min-height: var(--control-height);
-	align-items: center;
-	justify-content: center;
-	gap: 8px;
-	margin: 0;
-	padding: 0 18px;
-	border: 1px solid transparent;
-	border-radius: var(--radius-control);
-	cursor: pointer;
-	font: inherit;
-	font-size: 0.9375rem;
-	font-weight: 600;
-	line-height: 1.2;
-	text-align: center;
-	text-decoration: none;
-	transition: background-color 120ms ease, border-color 120ms ease;
-	user-select: none;
-}
-
-.auth-page .button-primary {
-	background: var(--color-accent);
-	color: #fff;
-}
-
-.auth-page .button-secondary {
-	border-color: var(--color-border-strong);
-	background: var(--color-surface-raised);
-	color: var(--color-text-primary);
-}
-
-.auth-page .button-quiet {
-	padding: 0 12px;
-	background: transparent;
-	color: var(--color-accent-text);
-}
-
-.auth-page .button-danger {
-	background: transparent;
-	color: var(--color-danger);
-}
-
-@media (hover: hover) {
-	.auth-page .button-primary:hover:not(:disabled) {
-		background: var(--color-accent-pressed);
-	}
-
-	.auth-page .button-secondary:hover:not(:disabled) {
-		border-color: #4a5c79;
-		background: #222d3f;
-	}
-
-	.auth-page .button-quiet:hover:not(:disabled) {
-		background: var(--color-accent-soft);
-	}
-
-	.auth-page .button-danger:hover:not(:disabled) {
-		background: rgba(255, 138, 138, 0.1);
-	}
-}
-
-.auth-page .button-primary:active:not(:disabled) {
-	background: #1a46ad;
-}
-
-.auth-page .button-secondary:active:not(:disabled) {
-	background: #182030;
-}
-
-.auth-page :is(.button-primary, .button-secondary, .button-quiet, .button-danger):disabled {
-	cursor: not-allowed;
-	opacity: 0.45;
-}
-
-.auth-page .button-block {
-	width: 100%;
-}
-
-.auth-page .icon-button {
-	display: inline-grid;
-	width: 40px;
-	height: 40px;
-	padding: 0;
-	place-items: center;
-	border: 0;
-	border-radius: var(--radius-control);
-	background: transparent;
-	color: var(--color-text-secondary);
-	cursor: pointer;
-	text-decoration: none;
-}
-
-@media (hover: hover) {
-	.auth-page .icon-button:hover {
-		background: var(--color-surface-raised);
-		color: var(--color-text-primary);
-	}
-
-	.auth-page .icon-button.danger:hover {
-		color: var(--color-danger);
-	}
 }
 
 /* Fields ----------------------------------------------------------------- */

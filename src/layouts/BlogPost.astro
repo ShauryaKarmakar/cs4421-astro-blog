@@ -14,62 +14,10 @@ type Props = Omit<CollectionEntry<'blog'>['data'], 'author'> & {
 const { title, description, pubDate, updatedDate, heroImage, author } = Astro.props;
 ---
 
+<!doctype html>
 <html lang="en">
 	<head>
 		<BaseHead title={title} description={description} type="article" />
-		<style>
-			main {
-				width: calc(100% - 2em);
-				max-width: 100%;
-				margin: 0;
-			}
-			.hero-image {
-				width: 100%;
-			}
-			.hero-image img {
-				display: block;
-				margin: 0 auto;
-				border-radius: 12px;
-				box-shadow: var(--box-shadow);
-			}
-			.prose {
-				width: 720px;
-				max-width: calc(100% - 2em);
-				margin: auto;
-				padding: 1em;
-				color: rgb(var(--gray-dark));
-			}
-			.title {
-				margin-bottom: 1em;
-				padding: 1em 0;
-				text-align: center;
-				line-height: 1;
-			}
-			.title h1 {
-				margin: 0 0 0.5em 0;
-			}
-			.date {
-				margin-bottom: 0.5em;
-				color: rgb(var(--gray));
-			}
-			.last-updated-on {
-				font-style: italic;
-			}
-			.article-note {
-				margin-top: 2.5rem;
-				padding-top: 1.25rem;
-				border-top: 1px solid rgb(var(--gray-light));
-				color: rgb(var(--gray));
-				font-size: 0.85em;
-			}
-			.back-link {
-				font-size: 0.9em;
-			}
-			.back-link a {
-				font-weight: 600;
-				text-decoration: none;
-			}
-		</style>
 	</head>
 
 	<body>
@@ -92,14 +40,13 @@ const { title, description, pubDate, updatedDate, heroImage, author } = Astro.pr
 							}
 						</div>
 						<h1>{title}</h1>
-						<hr />
 					</div>
 					<slot />
 					<p class="article-note">
 						This article is general information about managing money as a student, not
 						personalised financial, tax or investment advice.
 					</p>
-					<p class="back-link"><a href="/blog/">← All articles</a></p>
+					<p class="back-link"><a href="/blog/">All articles</a></p>
 					{author && <AuthorBio {...author} />}
 				</div>
 			</article>
@@ -107,3 +54,77 @@ const { title, description, pubDate, updatedDate, heroImage, author } = Astro.pr
 		<Footer />
 	</body>
 </html>
+
+<style>
+	main {
+		max-width: 728px;
+	}
+
+	.hero-image :global(img) {
+		display: block;
+		margin-bottom: 32px;
+		border-radius: 14px;
+	}
+
+	.title {
+		margin-bottom: 32px;
+	}
+
+	.date {
+		margin-bottom: 10px;
+		color: var(--color-text-muted);
+		font-size: 0.9375rem;
+	}
+
+	.prose > :global(h2) {
+		margin: 1.9em 0 0.6em;
+	}
+
+	.prose > :global(h3) {
+		margin: 1.6em 0 0.5em;
+	}
+
+	.prose > :global(:is(p, ul, ol)) {
+		margin-bottom: 1.2em;
+	}
+
+	.prose > :global(:is(ul, ol)) {
+		padding-left: 1.3em;
+	}
+
+	.prose :global(li) {
+		margin-bottom: 0.4em;
+	}
+
+	.prose :global(strong) {
+		color: var(--color-text-primary);
+	}
+
+	/* A wide table scrolls by itself instead of widening the page. */
+	.prose :global(table) {
+		display: block;
+		overflow-x: auto;
+		margin: 1.5em 0;
+		border-collapse: collapse;
+		font-size: 1rem;
+	}
+
+	.prose :global(:is(th, td)) {
+		padding: 10px 14px 10px 0;
+		border-bottom: 1px solid var(--color-border);
+		text-align: left;
+	}
+
+	.prose > .article-note {
+		margin-top: 48px;
+		padding-top: 20px;
+		border-top: 1px solid var(--color-border);
+		color: var(--color-text-muted);
+		font-size: 0.9375rem;
+	}
+
+	.back-link a {
+		font-size: 1rem;
+		font-weight: 600;
+	}
+</style>

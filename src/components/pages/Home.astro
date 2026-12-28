@@ -1,5 +1,7 @@
 ---
+import { Image } from 'astro:assets';
 import { getCollection } from 'astro:content';
+import appOverview from '../../assets/app-overview.png';
 import PageLayout from '../../layouts/PageLayout.astro';
 import { SITE_DESCRIPTION, SITE_TAGLINE, SITE_TITLE } from '../../consts';
 import FormattedDate from '../FormattedDate.astro';
@@ -13,100 +15,104 @@ const hasAccounts = !Astro.isPrerendered;
 const hasSession = hasAccounts && Astro.cookies.has('session');
 ---
 
-<PageLayout title={`${SITE_TITLE} — ${SITE_TAGLINE}`} description={SITE_DESCRIPTION}>
+<PageLayout title={`${SITE_TITLE} — ${SITE_TAGLINE}`} description={SITE_DESCRIPTION} wide>
 	<section class="hero">
-		<p class="eyebrow">{SITE_TITLE}</p>
-		<h1>Know where your money goes, before it goes.</h1>
-		<p class="lead">
-			UniBudget is a small budgeting tool for university students. It keeps one running list of
-			your transactions, holds a monthly budget for the month you are actually in, and shows how
-			much of that budget is left. No spreadsheets that go stale in week three.
-		</p>
-		<div class="actions">
-			{
-				hasAccounts ? (
-					<>
-						<a class="button primary" href={hasSession ? '/dashboard' : '/register'}>
-							{hasSession ? 'Go to your dashboard' : 'Create a free account'}
-						</a>
-						<a class="button secondary" href="/blog/">
-							Read the blog
-						</a>
-					</>
-				) : (
-					<>
-						<a class="button primary" href="/blog/">
-							Read the writing
-						</a>
-						{featured && (
-							<a class="button secondary" href={`/blog/${featured.id}/`}>
-								Start with “{featured.data.title}”
+		<div>
+			<h1>Know where your money goes, before it goes.</h1>
+			<p class="lead">
+				UniBudget is a free budgeting app for university students. Add what you spend, set a
+				budget for the month, and see what is left.
+			</p>
+			<div class="actions">
+				{
+					hasAccounts ? (
+						<>
+							<a class="button-primary" href={hasSession ? '/dashboard' : '/register'}>
+								{hasSession ? 'Open UniBudget' : 'Create a free account'}
 							</a>
-						)}
-					</>
-				)
-			}
+							<a class="button-secondary" href="/blog/">
+								Read the blog
+							</a>
+						</>
+					) : (
+						<>
+							<a class="button-primary" href="/blog/">
+								Read the writing
+							</a>
+							{featured && (
+								<a class="button-secondary" href={`/blog/${featured.id}/`}>
+									Start with “{featured.data.title}”
+								</a>
+							)}
+						</>
+					)
+				}
+			</div>
+		</div>
+		<div class="phone">
+			<Image
+				src={appOverview}
+				alt="The UniBudget overview on a phone, with example amounts: net balance, money in, money out and what is left of the monthly budget."
+				widths={[320, 480, 640]}
+				sizes="(max-width: 860px) 280px, 320px"
+				loading="eager"
+			/>
 		</div>
 	</section>
 
 	<section aria-labelledby="features-heading">
-		<h2 id="features-heading">What UniBudget actually does</h2>
-		<p>
-			It is deliberately small. The point is to make a habit easy to keep, not to reproduce a bank
-			dashboard with more charts than you need.
-		</p>
-		<ul class="cards">
+		<h2 id="features-heading">What it does</h2>
+		<ul class="features">
 			<li>
-				<h3>Record income and expenses</h3>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" /></svg>
+				<h3>Bring in your transactions</h3>
 				<p>
-					Add a transaction with an amount, the merchant or description, and a date. Every entry
-					belongs to your own account.
+					Type them in, or import a statement file from your bank. The file is read on your own
+					device, and you check everything before it is saved.
 				</p>
 			</li>
 			<li>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9z" /><path d="M16 3.5A9 9 0 0 1 20.5 8H16z" /></svg>
 				<h3>Set one monthly budget</h3>
 				<p>
-					Choose what you intend to spend in a month and change it when the month changes. The
-					budget belongs to the month, not to the whole year.
+					Choose what you want to spend this month. Anything you do not use carries over to the
+					next one, and overspending comes off it.
 				</p>
 			</li>
 			<li>
-				<h3>See what is left</h3>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h6" /></svg>
+				<h3>See where it went</h3>
 				<p>
-					The overall spending figure is calculated from your expenses for the month, so the
-					remaining amount is a subtraction you do not have to repeat.
+					Spending is grouped by category, so you can tell rent from takeaways and spot the small
+					costs that add up.
 				</p>
 			</li>
 		</ul>
 	</section>
 
 	<section aria-labelledby="posts-heading">
-		<h2 id="posts-heading">Recent writing</h2>
-		<p>
-			The blog is where we work through the practical side of student money: what to write down,
-			which costs to expect, and how to keep saving something even in a lean term.
-		</p>
+		<div class="section-heading">
+			<h2 id="posts-heading">From the blog</h2>
+			<a href="/blog/">All articles</a>
+		</div>
 		<ul class="posts">
 			{
 				posts.map((post) => (
 					<li>
-						<p class="post-date">
-							<FormattedDate date={post.data.pubDate} />
-						</p>
 						<h3>
 							<a href={`/blog/${post.id}/`}>{post.data.title}</a>
 						</h3>
 						<p>{post.data.description}</p>
+						<p class="post-date">
+							<FormattedDate date={post.data.pubDate} />
+						</p>
 					</li>
 				))
 			}
 		</ul>
-		<p class="more">
-			<a href="/blog/">All articles →</a>
-		</p>
 	</section>
 
-	<section aria-labelledby="project-heading">
+	<section class="about" aria-labelledby="project-heading">
 		<h2 id="project-heading">About this site</h2>
 		<p>
 			UniBudget is a student software engineering project for CS4421 (DevOps). You can read
@@ -122,124 +128,171 @@ const hasSession = hasAccounts && Astro.cookies.has('session');
 </PageLayout>
 
 <style>
+	section + section {
+		margin-top: 88px;
+	}
+
 	.hero {
-		padding-bottom: 1.5em;
-		border-bottom: 1px solid rgb(var(--gray-light));
-		margin-bottom: 2.5em;
+		display: grid;
+		align-items: center;
+		gap: 40px 72px;
+		grid-template-columns: minmax(0, 1fr) 320px;
 	}
-	.eyebrow {
-		margin: 0 0 0.75em;
-		color: var(--accent);
-		font-size: 0.75em;
-		font-weight: 700;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
+
+	.hero h1 {
+		font-size: clamp(2.25rem, 5.4vw, 3.5rem);
+		letter-spacing: -0.03em;
+		line-height: 1.08;
 	}
-	h1 {
-		margin-bottom: 0.4em;
-		font-size: clamp(2.2rem, 6vw, 3.05em);
-		letter-spacing: -0.02em;
-	}
+
 	.lead {
-		margin-bottom: 1.5em;
-		color: rgb(var(--gray));
-		font-size: 1.15em;
+		max-width: 46ch;
+		margin: 20px 0 28px;
+		color: var(--color-text-secondary);
+		font-size: 1.1875rem;
 	}
+
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.75rem;
+		gap: 12px;
 	}
-	.button {
-		display: inline-flex;
-		align-items: center;
-		padding: 0.7em 1.2em;
-		border: 1px solid rgb(var(--gray-light));
-		border-radius: 999px;
-		font-size: 0.95em;
+
+	.actions > :global(a) {
+		min-height: 48px;
+		padding: 0 22px;
+		font-size: 1rem;
+	}
+
+	.phone {
+		overflow: hidden;
+		border: 8px solid #222c3d;
+		border-radius: 36px;
+		box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+	}
+
+	.phone :global(img) {
+		display: block;
+		width: 100%;
+	}
+
+	.features {
+		display: grid;
+		margin: 28px 0 0;
+		padding: 0;
+		gap: 32px 40px;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		list-style: none;
+	}
+
+	.features svg {
+		width: 28px;
+		height: 28px;
+		margin-bottom: 12px;
+		fill: none;
+		stroke: var(--color-accent-text);
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		stroke-width: 1.8;
+	}
+
+	.features p {
+		margin: 8px 0 0;
+		color: var(--color-text-secondary);
+		font-size: 1rem;
+	}
+
+	.section-heading {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 16px;
+	}
+
+	.section-heading a {
+		font-size: 1rem;
 		font-weight: 600;
 		text-decoration: none;
 	}
-	.button.primary {
-		border-color: transparent;
-		background: var(--accent);
-		color: #fff;
-	}
-	.button.primary:hover {
-		color: #fff;
-		background: var(--accent-dark);
-	}
-	.button.secondary {
-		background: #fff;
-		color: rgb(var(--gray-dark));
-	}
-	.button.secondary:hover {
-		border-color: var(--accent);
-		color: var(--accent);
-	}
-	section + section {
-		margin-top: 2.75em;
-	}
-	.cards {
-		display: grid;
-		gap: 1rem;
-		margin: 1.5em 0 0;
-		padding: 0;
-		list-style: none;
-	}
-	.cards li {
-		padding: 1.25em 1.4em;
-		border: 1px solid rgb(var(--gray-light));
-		border-radius: 14px;
-		background: #fff;
-	}
-	.cards h3 {
-		margin: 0 0 0.4em;
-		font-size: 1.05em;
-	}
-	.cards p {
-		margin: 0;
-		color: rgb(var(--gray));
-		font-size: 0.95em;
-	}
+
 	.posts {
-		display: grid;
-		gap: 1.25rem;
-		margin: 1.5em 0 0;
+		margin: 20px 0 0;
 		padding: 0;
 		list-style: none;
 	}
+
 	.posts li {
-		padding-left: 1.2em;
-		border-left: 3px solid rgb(var(--gray-light));
+		display: grid;
+		padding: 20px 0;
+		border-top: 1px solid var(--color-border);
+		gap: 4px 32px;
+		grid-template-columns: minmax(0, 1fr) auto;
 	}
-	.posts h3 {
-		margin: 0.15em 0 0.3em;
-		font-size: 1.2em;
-	}
+
 	.posts h3 a {
-		color: rgb(var(--black));
+		color: var(--color-text-primary);
 		text-decoration: none;
 	}
+
 	.posts h3 a:hover {
-		color: var(--accent);
+		color: var(--color-accent-text);
 	}
+
 	.posts p {
 		margin: 0;
-		color: rgb(var(--gray));
-		font-size: 0.95em;
+		color: var(--color-text-secondary);
+		font-size: 1rem;
 	}
-	.post-date {
-		font-size: 0.8em;
-		text-transform: uppercase;
-		letter-spacing: 0.08em;
+
+	.posts .post-date {
+		grid-row: 1;
+		grid-column: 2;
+		color: var(--color-text-muted);
+		font-size: 0.9375rem;
 	}
-	.more {
-		margin-top: 1.25em;
-		font-size: 0.95em;
+
+	.about h2 {
+		margin-bottom: 14px;
 	}
-	.more a {
-		font-weight: 600;
-		text-decoration: none;
+
+	.about p {
+		max-width: 68ch;
+		color: var(--color-text-secondary);
+		font-size: 1rem;
+	}
+
+	@media (max-width: 860px) {
+		section + section {
+			margin-top: 60px;
+		}
+
+		.hero {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.phone {
+			max-width: 280px;
+			margin: 0 auto;
+		}
+
+		.features {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+
+	@media (max-width: 480px) {
+		.actions > :global(a) {
+			width: 100%;
+			box-sizing: border-box;
+		}
+
+		.posts li {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.posts .post-date {
+			grid-row: auto;
+			grid-column: 1;
+		}
 	}
 </style>

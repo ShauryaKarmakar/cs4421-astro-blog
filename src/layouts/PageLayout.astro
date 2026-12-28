@@ -29,7 +29,8 @@ const { title, description = SITE_DESCRIPTION, wide = false } = Astro.props;
 </html>
 
 <style>
-	main.wide {
-		width: min(100% - 2em, 960px);
+	/* A comfortable line length for reading; index pages use the full column. */
+	main:not(.wide) {
+		max-width: 728px;
 	}
 </style>

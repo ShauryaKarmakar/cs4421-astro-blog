@@ -7,45 +7,31 @@ import PageLayout from '../../layouts/PageLayout.astro';
 	description="That page does not exist. Browse the UniBudget writing or head back to the homepage."
 >
 	<section class="not-found">
-		<p class="code">404</p>
 		<h1>That page is not here</h1>
 		<p>
 			The link may be out of date, or the article may have been renamed. Nothing is broken on
 			your side.
 		</p>
-		<ul class="links">
-			<li><a href="/blog/">Browse the writing</a></li>
-			<li><a href="/">Go to the homepage</a></li>
-			<li><a href="/about/">About UniBudget</a></li>
-		</ul>
+		<div class="links">
+			<a class="button-primary" href="/">Go to the home page</a>
+			<a class="button-secondary" href="/blog/">Read the blog</a>
+		</div>
 	</section>
 </PageLayout>
 
 <style>
 	.not-found {
-		padding: 1em 0 2em;
+		padding: 48px 0;
 	}
-	.code {
-		margin: 0;
-		color: rgb(var(--gray-light));
-		font-size: clamp(4rem, 16vw, 7rem);
-		font-weight: 700;
-		letter-spacing: -0.04em;
-		line-height: 1;
+
+	p {
+		margin: 14px 0 28px;
+		color: var(--color-text-secondary);
 	}
-	h1 {
-		margin: 0.1em 0 0.5em;
-		font-size: clamp(1.8rem, 5vw, 2.4em);
-	}
+
 	.links {
-		display: grid;
-		gap: 0.5em;
-		margin: 1.5em 0 0;
-		padding: 0;
-		list-style: none;
-	}
-	.links a {
-		font-weight: 600;
-		text-decoration: none;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px;
 	}
 </style>

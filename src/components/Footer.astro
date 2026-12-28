@@ -19,39 +19,53 @@ const today = new Date();
 </footer>
 <style>
 	footer {
-		margin-top: 3em;
-		padding: 2.5em 1em 4em;
-		border-top: 1px solid rgb(var(--gray-light));
-		background: linear-gradient(rgba(var(--gray-light), 30%), #fff) no-repeat;
-		color: rgb(var(--gray));
-		font-size: 0.85em;
+		margin-top: 40px;
+		border-top: 1px solid var(--color-border);
+		color: var(--color-text-secondary);
+		font-size: 0.9375rem;
 	}
+
 	.footer-inner {
-		display: grid;
-		gap: 0.35em;
-		max-width: 960px;
+		box-sizing: border-box;
+		display: flex;
+		max-width: 1080px;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 4px 32px;
 		margin: 0 auto;
+		padding: 28px 24px 40px;
 	}
-	.footer-brand {
+
+	p {
 		margin: 0;
-		color: rgb(var(--gray-dark));
-		font-weight: 600;
 	}
+
 	.footer-note {
-		margin: 0;
+		order: 3;
+		width: 100%;
+		color: var(--color-text-muted);
+		font-size: 0.875rem;
 	}
+
 	nav {
 		display: flex;
-		flex-wrap: wrap;
-		gap: 1.25em;
-		margin-top: 0.75em;
+		gap: 20px;
 	}
+
 	nav a {
-		color: rgb(var(--gray-dark));
+		padding: 6px 0;
+		color: var(--color-text-secondary);
 		text-decoration: none;
 	}
+
 	nav a:hover {
-		color: var(--accent);
-		text-decoration: underline;
+		color: var(--color-text-primary);
+	}
+
+	@media (max-width: 720px) {
+		.footer-inner {
+			padding: 24px 16px 32px;
+		}
 	}
 </style>

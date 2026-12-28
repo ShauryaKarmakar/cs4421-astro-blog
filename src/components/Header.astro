@@ -12,7 +12,7 @@ const hasSession = showAccountLink && Astro.cookies.has('session');
 <header>
 	<nav aria-label="Primary">
 		<a class="brand" href="/">
-			<span class="brand-mark" aria-hidden="true">U</span>
+			<img src="/favicon.svg" alt="" width="32" height="32" />
 			<span>{SITE_TITLE}</span>
 		</a>
 		<div class="internal-links">
@@ -20,7 +20,7 @@ const hasSession = showAccountLink && Astro.cookies.has('session');
 			<HeaderLink href="/about/">About</HeaderLink>
 			{
 				showAccountLink && (
-					<a class="account-link" href={hasSession ? '/dashboard' : '/login'}>
+					<a class="button-primary" href={hasSession ? '/dashboard' : '/login'}>
 						{hasSession ? 'Dashboard' : 'Log in'}
 					</a>
 				)
@@ -30,101 +30,88 @@ const hasSession = showAccountLink && Astro.cookies.has('session');
 </header>
 <style>
 	header {
-		margin: 0;
-		padding: 0 1em;
-		background: rgba(255, 255, 255, 0.86);
-		border-bottom: 1px solid rgb(var(--gray-light));
-		-webkit-backdrop-filter: blur(10px);
-		backdrop-filter: blur(10px);
 		position: sticky;
-		top: 0;
 		z-index: 10;
+		top: 0;
+		border-bottom: 1px solid var(--color-border);
+		background: #0e141e;
 	}
+
 	nav {
+		box-sizing: border-box;
 		display: flex;
+		max-width: 1080px;
+		min-height: 64px;
 		align-items: center;
 		justify-content: space-between;
-		gap: 1rem;
-		min-height: 64px;
-		max-width: 960px;
+		gap: 12px;
 		margin: 0 auto;
+		padding: 0 24px;
 	}
+
 	.brand {
-		display: inline-flex;
+		display: flex;
 		align-items: center;
-		gap: 0.6em;
-		/* global.css centres the login card's .brand with margins; undo that here. */
-		margin: 0;
-		color: rgb(var(--black));
-		font-size: 1.05em;
+		gap: 10px;
+		color: var(--color-text-primary);
+		font-size: 1.125rem;
 		font-weight: 700;
-		letter-spacing: -0.02em;
+		letter-spacing: -0.01em;
 		text-decoration: none;
 	}
-	nav .brand:hover {
-		color: rgb(var(--black));
-	}
-	.brand-mark {
-		display: grid;
-		width: 30px;
-		height: 30px;
-		place-items: center;
-		border-radius: 9px;
-		background: linear-gradient(145deg, #2563eb, #1d4ed8);
-		color: #fff;
-		font-size: 0.85em;
-		font-weight: 700;
-	}
+
 	.internal-links {
 		display: flex;
 		align-items: center;
-		gap: 0.25rem;
+		gap: 4px;
 	}
-	.internal-links :global(a) {
-		padding: 0.5em 0.75em;
-		border-radius: 999px;
-		color: rgb(var(--gray-dark));
-		font-size: 0.9em;
+
+	.internal-links :global(a:not(.button-primary)) {
+		display: flex;
+		min-height: 44px;
+		align-items: center;
+		padding: 0 12px;
+		border-radius: var(--radius-control);
+		color: var(--color-text-secondary);
+		font-size: 0.9375rem;
+		font-weight: 600;
 		text-decoration: none;
 	}
-	.internal-links :global(a:hover) {
-		background: rgb(var(--gray-light));
-		color: rgb(var(--black));
-	}
+
+	.internal-links :global(a:not(.button-primary):hover),
 	.internal-links :global(a.active) {
-		background: rgba(35, 55, 255, 0.08);
-		color: var(--accent);
-		font-weight: 600;
-		text-decoration: none;
+		color: var(--color-text-primary);
 	}
-	.internal-links .account-link {
-		margin-left: 0.5rem;
-		background: var(--accent);
-		color: #fff;
-		font-weight: 600;
-		white-space: nowrap;
+
+	.internal-links > .button-primary {
+		min-height: 40px;
+		margin-left: 8px;
+		padding: 0 16px;
 	}
-	.internal-links .account-link:hover {
-		background: var(--accent-dark);
-		color: #fff;
-	}
+
 	@media (max-width: 480px) {
-		header {
-			padding: 0 0.75em;
-		}
 		nav {
-			gap: 0.25rem;
+			gap: 4px;
+			padding: 0 16px;
 		}
+
 		.internal-links {
 			gap: 0;
 		}
-		.internal-links :global(a) {
-			padding: 0.4em 0.5em;
-			font-size: 0.8em;
+
+		.internal-links :global(a:not(.button-primary)) {
+			padding: 0 8px;
 		}
-		.internal-links .account-link {
-			margin-left: 0.25rem;
-			padding: 0.4em 0.8em;
+
+		.internal-links > .button-primary {
+			margin-left: 4px;
+			padding: 0 12px;
+		}
+	}
+
+	@media (max-width: 350px) {
+		.brand span {
+			display: none;
 		}
 	}
 </style>
