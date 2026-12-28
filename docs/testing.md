@@ -14,6 +14,18 @@ it cannot reach the live site. Ctrl+C stops it and deletes the data.
 After several wrong passwords the app blocks more tries for a while. Restart the
 copy to clear that.
 
+## Automatic browser tests
+
+```powershell
+npx playwright install chromium
+npm run test:browser
+```
+
+These open the app in a real browser with the same throwaway database, and run on GitHub
+for every change. They cover login, transactions, PDF imports, investments, privacy
+between two people, and phone widths. The PDFs in `e2e/fixtures` hold invented data and
+are made by `make.py`.
+
 ## Rules
 
 - Test only this copy. Do not test on the live site: it has real users.

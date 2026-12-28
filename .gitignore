@@ -47,3 +47,7 @@ pnpm-debug.log*
 # Local review artifacts, smoke-test certificates/keys, and imported chat context
 /artifacts/
 /.cloud-attachments/
+
+# Browser test output
+playwright-report/
+test-results/

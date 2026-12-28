@@ -10,6 +10,8 @@ export default defineConfig({
 	test: {
 		exclude: [
 			'hello-cdk/**',
+			// Browser tests run with Playwright: npm run test:browser.
+			'e2e/**',
 			'node_modules/**',
 			'dist/**',
 			'.astro/**',

@@ -65,6 +65,23 @@ jobs:
       - name: Build Astro Site
         run: npm run build
 
+      - name: Install Test Browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Browser Tests
+        run: npx playwright test
+
+      - name: Keep Screenshots of Failures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-report
+          path: |
+            playwright-report
+            test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Build Static Site
         run: npm run build:static
 
