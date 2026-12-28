@@ -85,6 +85,9 @@ one branch each.
 5. After that, on a branch called `test/browser-tests`, save the main checks as
    Playwright tests in `e2e/` that start `npm run test:app`. Do not change app code.
 
+Also test `docs/readme-refresh` and `feat/blog-shared-house-bills`: open the README
+links and read the post at `/blog` on phone and computer widths.
+
 ## Test results
 
 | Date | Branch | Commit | Result (PASS or FAIL) | Problems, with steps and grade |
@@ -117,3 +120,14 @@ one branch each.
 - Anything confusing in the two branches: I did not use the two branches this
   round, so nothing new to add.
 - Questions for Claude: None.
+
+## Code review by Claude
+
+| Date | Branch | Commit | Result |
+|---|---|---|---|
+| 2026-12-28 | `docs/readme-refresh` | `8efe7b1` | Approved. |
+| 2026-12-28 | `feat/blog-shared-house-bills` | `0b329a6` | Approved. |
+
+Both merge cleanly with every other open branch, and the tests pass together.
+
+Freebuff has no open tasks. New ones will be added above.
