@@ -28,7 +28,7 @@ transaction, and budget data.
 
 ## Requirements
 
-- Node.js 22.12 or newer
+- Node.js 22.23.4 or newer
 - npm
 - PostgreSQL for local application use
 
