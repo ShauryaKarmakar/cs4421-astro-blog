@@ -13,15 +13,15 @@ export const BANK_GUIDES: readonly BankGuide[] = [
       'Open the Revolut app and go to Home.',
       'Below your balance, tap Accounts and choose your currency account.',
       'Tap More (…), then Statement.',
-      'Pick your dates, choose Excel (not PDF), and tap Generate.',
+      'Pick your dates, choose Excel or PDF, and tap Generate.',
     ],
   },
   {
     id: 'boi',
     name: 'Bank of Ireland',
     steps: [
-      'Use a web browser, on a phone or computer. The mobile app does not offer this.',
-      'Log in to 365 online and open your account.',
+      'For a PDF, download an eStatement from the app or 365 online, and choose it here.',
+      'For the newest transactions, log in to 365 online in a web browser and open your account.',
       'Go to the bottom of your transactions and choose Export transaction history.',
       'Save the CSV file.',
     ],
@@ -43,7 +43,7 @@ export const BANK_GUIDES: readonly BankGuide[] = [
       'Open your account in your bank’s app or website.',
       'Look for Export, Download or Statement. If the app does not have it, try the website.',
       'Pick your dates.',
-      'Choose CSV, Excel or OFX (sometimes called Money or QFX). PDF does not work.',
+      'Choose PDF, CSV, Excel or OFX (sometimes called Money or QFX). CSV or Excel is the most exact.',
     ],
   },
 ];

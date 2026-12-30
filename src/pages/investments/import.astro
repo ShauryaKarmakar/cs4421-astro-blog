@@ -1,0 +1,423 @@
+---
+import BaseHead from '@/components/BaseHead.astro';
+import StatementPassword from '@/components/StatementPassword.astro';
+import WorkspaceLayout from '@/components/WorkspaceLayout.astro';
+import { getAccountCurrency } from '@/lib/accountCurrency';
+import '@/styles/import.css';
+
+const userId = Astro.locals.userId;
+if (!userId) return Astro.redirect('/login', 303);
+const currency = await getAccountCurrency(userId);
+---
+
+<!doctype html>
+<html lang="en" class="workspace-page" data-currency={currency}>
+  <head>
+    <BaseHead title="Import investments - UniBudget" description="Add your investments from a statement." />
+  </head>
+  <body class="auth-page workspace-page import-page">
+    <WorkspaceLayout activePage="investments">
+      <main class="workspace-content">
+        <header class="page-heading">
+          <div>
+            <a class="back-link" href="/investments"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>Investments</a>
+            <h1>Import investments</h1>
+          </div>
+          <ol id="steps" class="steps" aria-label="Progress">
+            <li aria-current="step">Upload</li>
+            <li>Check</li>
+            <li>Done</li>
+          </ol>
+        </header>
+
+        <div id="choose" class="choose">
+          <section class="panel" aria-labelledby="upload-title">
+            <h2 id="upload-title">Upload your statement</h2>
+            <label id="drop-zone" class="drop-zone">
+              <input id="statement-file" class="sr-only" type="file" accept=".pdf,.csv,.txt,.tsv,.xlsx,application/pdf,text/csv" disabled />
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" /></svg>
+              <span id="file-label" class="button-primary">Loading…</span>
+              <span class="drop-hint">PDF, CSV or Excel file</span>
+            </label>
+            <p id="file-error" class="message error" role="alert"></p>
+            <StatementPassword />
+            <p class="privacy">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 2.9 8.2 7 10 4.1-1.8 7-5.5 7-10V6zM9 12l2.2 2.2L15.5 10" /></svg>
+              <span>Your file stays on this device. UniBudget saves only the name, type, value, amount put in and date of what you add.</span>
+            </p>
+          </section>
+
+          <section class="panel" aria-labelledby="guide-title">
+            <h2 id="guide-title">Which statement to use</h2>
+            <ol class="guide">
+              <li>Open your broker’s, bank’s or pension’s app or website.</li>
+              <li>Look for Statements, Documents or Reports.</li>
+              <li>Choose the one that lists what you own and what it is worth. It is often called a portfolio, holdings, account or valuation statement.</li>
+              <li>Do not use a list of trades. It does not say what you have now.</li>
+            </ol>
+          </section>
+        </div>
+
+        <section id="review" class="panel" aria-labelledby="review-title" hidden>
+          <h2 id="review-title" tabindex="-1">Check your investments</h2>
+          <p id="review-summary" class="muted"></p>
+          <div class="settings">
+            <label class="field"><span class="label">Date of these values</span><input id="value-date" type="date" required /></label>
+            <div id="rates" class="rates"></div>
+          </div>
+          <p id="unknown-note" class="notice" hidden>
+            <span>This statement does not say how much you put in for everything. Type it if you know it.</span>
+            <button id="use-value" class="button-secondary" type="button">I don’t know, count from the value now</button>
+          </p>
+          <ul id="review-rows" class="rows"></ul>
+          <p id="review-total" class="total"></p>
+          <div class="action-bar">
+            <p id="import-status" class="message" role="status"></p>
+            <div class="form-actions">
+              <button id="cancel" class="button-secondary" type="button">Cancel</button>
+              <button id="import" class="button-primary" type="button">Add investments</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="done" class="panel done" aria-labelledby="done-title" hidden>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+          <h2 id="done-title" tabindex="-1"></h2>
+          <p class="muted">Import your next statement when you get it, and the same investments are updated.</p>
+          <div class="form-actions"><a class="button-primary" href="/investments">View investments</a></div>
+        </section>
+      </main>
+    </WorkspaceLayout>
+
+    <script>
+      import { formatCurrencyCents, pageCurrency } from '../../lib/currencyFormatting';
+      import { amountInCents } from '../../lib/financialCalculations';
+      import { INVESTMENT_TYPES, type Investment } from '../../lib/investments';
+      import { openStatement } from '../../lib/openStatement';
+      import { convertCents, readHoldings, type Holding } from '../../lib/portfolioStatement';
+      import { messageOf, requestJson, today } from '../../lib/requestJson';
+
+      interface Row extends Holding {
+        chosen: boolean;
+        saved: Investment | undefined;
+        /** What the person typed, in their own currency. */
+        typed: string;
+      }
+
+      const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+      const fileInput = element<HTMLInputElement>('statement-file');
+      const dropZone = element('drop-zone');
+      const fileLabel = element('file-label');
+      const fileError = element('file-error');
+      const list = element('review-rows');
+      const importButton = element<HTMLButtonElement>('import');
+      const status = element('import-status');
+      const dateInput = element<HTMLInputElement>('value-date');
+      const own = pageCurrency();
+      let rows: Row[] = [];
+      const rates = new Map<string, string>();
+
+      const count = (amount: number) => `${amount} investment${amount === 1 ? '' : 's'}`;
+      const plainAmount = (cents: bigint) => `${cents / 100n}.${String(cents % 100n).padStart(2, '0')}`;
+      const inOwn = (cents: bigint, currency: string) => (currency === own ? cents : convertCents(cents, rates.get(currency) ?? ''));
+
+      function showStep(step: 1 | 2 | 3): void {
+        element('choose').hidden = step !== 1;
+        element('review').hidden = step !== 2;
+        element('done').hidden = step !== 3;
+        [...element('steps').children].forEach((item, index) => {
+          item.toggleAttribute('data-done', index + 1 < step);
+          if (index + 1 === step) item.setAttribute('aria-current', 'step');
+          else item.removeAttribute('aria-current');
+        });
+        window.scrollTo({ top: 0 });
+      }
+
+      /** Fills in what was put in, when the statement or an earlier entry says. */
+      function knownInvested(row: Row): string {
+        if (row.investedCents !== null) {
+          const cents = inOwn(row.investedCents, row.currency);
+          return cents === null ? '' : plainAmount(cents);
+        }
+        return row.saved?.history[row.saved.history.length - 1].invested ?? '';
+      }
+
+      function update(): void {
+        let total = 0n;
+        let ready = Boolean(dateInput.value);
+        let unknown = false;
+        let unrated = false;
+        rows.forEach((row, index) => {
+          const line = list.children[index];
+          const value = inOwn(row.valueCents, row.currency);
+          line.classList.toggle('unchosen', !row.chosen);
+          (line.querySelector('.value') as HTMLElement).textContent = value === null ? 'Needs a rate' : formatCurrencyCents(value);
+          if (!row.chosen) return;
+          if (value === null) unrated = true;
+          else total += value;
+          if (row.typed === '' || !(Number(row.typed) >= 0)) {
+            ready = false;
+            unknown = true;
+          }
+        });
+        const chosen = rows.filter((row) => row.chosen).length;
+        element('unknown-note').hidden = !unknown;
+        element('review-total').textContent = unrated
+          ? `Type the exchange rate above to see the values in ${own}. Your bank’s or broker’s app shows it.`
+          : `Total: ${formatCurrencyCents(total)}. Compare it with your statement, leaving out any cash.`;
+        importButton.textContent = chosen ? `Add ${count(chosen)}` : 'Add investments';
+        importButton.disabled = !ready || unrated || chosen === 0;
+      }
+
+      function renderRates(): void {
+        const foreign = [...new Set(rows.map(({ currency }) => currency))].filter((currency) => currency !== own);
+        element('rates').replaceChildren(
+          ...foreign.map((currency) => {
+            const label = document.createElement('label');
+            label.className = 'field';
+            const input = Object.assign(document.createElement('input'), {
+              type: 'number', min: '0', step: 'any', inputMode: 'decimal', placeholder: '0.00', required: true, value: rates.get(currency) ?? '',
+            });
+            input.addEventListener('input', () => {
+              rates.set(currency, input.value);
+              rows.forEach((row, index) => {
+                if (row.currency !== currency || row.investedCents === null) return;
+                row.typed = knownInvested(row);
+                (list.children[index].querySelector('input[type="number"]') as HTMLInputElement).value = row.typed;
+              });
+              update();
+            });
+            label.append(Object.assign(document.createElement('span'), { className: 'label', textContent: `1 ${currency} in ${own}` }), input);
+            return label;
+          }),
+        );
+      }
+
+      function renderRows(): void {
+        list.replaceChildren(
+          ...rows.map((row) => {
+            const line = document.createElement('li');
+            const tick = Object.assign(document.createElement('input'), { type: 'checkbox', checked: row.chosen });
+            tick.setAttribute('aria-label', `Add ${row.name}`);
+            tick.addEventListener('change', () => {
+              row.chosen = tick.checked;
+              update();
+            });
+            const name = document.createElement('span');
+            name.className = 'name';
+            name.textContent = row.name;
+            const note = document.createElement('span');
+            note.className = 'note';
+            note.textContent = [
+              row.saved && 'Updates the one you have.',
+              row.currency !== own && `${formatCurrencyCents(row.valueCents, row.currency)} on the statement.`,
+            ].filter(Boolean).join(' ');
+            const type = document.createElement('select');
+            type.setAttribute('aria-label', `Type of ${row.name}`);
+            type.append(...INVESTMENT_TYPES.map((option) => new Option(option, option)));
+            type.value = row.saved?.type ?? row.type;
+            type.disabled = Boolean(row.saved);
+            type.addEventListener('change', () => {
+              row.type = type.value;
+            });
+            const paid = document.createElement('label');
+            paid.className = 'paid';
+            const input = Object.assign(document.createElement('input'), {
+              type: 'number', min: '0', max: '9999999999.99', step: '0.01', inputMode: 'decimal', placeholder: '0.00', value: row.typed,
+            });
+            input.setAttribute('aria-label', `Amount put into ${row.name}, in ${own}`);
+            input.addEventListener('input', () => {
+              row.typed = input.value;
+              update();
+            });
+            paid.append(Object.assign(document.createElement('span'), { textContent: 'Put in' }), input);
+            const value = document.createElement('span');
+            value.className = 'value money';
+            const title = document.createElement('div');
+            title.append(name, note);
+            line.append(tick, title, type, paid, value);
+            return line;
+          }),
+        );
+        update();
+      }
+
+      async function openFile(file: File): Promise<void> {
+        fileError.textContent = '';
+        fileLabel.textContent = 'Reading…';
+        try {
+          const tables = await openStatement(file, 'investments', fileError);
+          if (!tables) return;
+          const { holdings, date } = readHoldings(tables, own, today());
+          const saved = (await requestJson<{ investments: Investment[] }>('/api/investments')).investments;
+          rates.clear();
+          const names = new Set<string>();
+          rows = holdings.slice(0, 200).map((holding) => {
+            // One name in two currencies is two investments.
+            const taken = names.has(holding.name.toLowerCase());
+            const name = taken ? `${holding.name.slice(0, 94)} (${holding.currency})` : holding.name;
+            names.add(name.toLowerCase());
+            const row: Row = {
+              ...holding, name, chosen: true, typed: '', saved: saved.find((item) => item.name.toLowerCase() === name.toLowerCase()),
+            };
+            row.typed = knownInvested(row);
+            return row;
+          });
+          dateInput.max = today();
+          dateInput.value = date ?? today();
+          element('review-summary').textContent = `${file.name}: ${count(rows.length)} found. Compare them with your statement, and untick any you do not want.`;
+          status.className = 'message';
+          status.textContent = '';
+          renderRates();
+          renderRows();
+          showStep(2);
+          element('review-title').focus();
+        } catch (error) {
+          fileError.textContent = messageOf(error);
+        } finally {
+          fileInput.value = '';
+          fileLabel.textContent = 'Choose file';
+        }
+      }
+
+      importButton.addEventListener('click', async () => {
+        const chosen = rows.filter((row) => row.chosen);
+        importButton.disabled = true;
+        status.className = 'message';
+        status.textContent = 'Saving…';
+        try {
+          const { saved } = await requestJson<{ saved: number }>('/api/investments/import', 'POST', {
+            date: dateInput.value,
+            investments: chosen.map((row) => ({
+              name: row.name,
+              type: row.saved?.type ?? row.type,
+              invested: plainAmount(amountInCents(Number(row.typed).toFixed(2))),
+              value: plainAmount(inOwn(row.valueCents, row.currency) ?? 0n),
+            })),
+          });
+          element('done-title').textContent = `${count(saved)} saved`;
+          showStep(3);
+          element('done-title').focus();
+        } catch (error) {
+          status.className = 'message error';
+          status.textContent = messageOf(error);
+          update();
+        }
+      });
+      element('use-value').addEventListener('click', () => {
+        rows.forEach((row) => {
+          const value = inOwn(row.valueCents, row.currency);
+          if (row.typed === '' && value !== null) row.typed = plainAmount(value);
+        });
+        renderRows();
+      });
+      dateInput.addEventListener('input', update);
+      element('cancel').addEventListener('click', () => showStep(1));
+      fileInput.addEventListener('change', () => {
+        const file = fileInput.files?.[0];
+        if (file) void openFile(file);
+      });
+      for (const name of ['dragover', 'dragleave', 'drop'] as const) {
+        dropZone.addEventListener(name, (event) => {
+          event.preventDefault();
+          dropZone.classList.toggle('over', name === 'dragover');
+          const file = name === 'drop' ? event.dataTransfer?.files[0] : undefined;
+          if (file) void openFile(file);
+        });
+      }
+      fileInput.disabled = false;
+      fileLabel.textContent = 'Choose file';
+    </script>
+  </body>
+</html>
+
+<style>
+  #review:not([hidden]) {
+    display: grid;
+    gap: 14px;
+  }
+
+  .settings,
+  .rates {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+
+  .settings .field,
+  .rates :global(.field) {
+    width: 200px;
+  }
+
+  .rows {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .rows :global(li) {
+    display: grid;
+    align-items: center;
+    padding: 12px 0;
+    border-top: 1px solid var(--color-border);
+    gap: 8px 14px;
+    grid-template-columns: 20px minmax(0, 1fr) 170px 190px 120px;
+  }
+
+  .rows :global(li.unchosen > :not(input)) {
+    opacity: 0.5;
+  }
+
+  .rows :global(.name) {
+    display: block;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .rows :global(.note) {
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
+  }
+
+  .rows :global(.paid) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+
+  .rows :global(.paid input) {
+    min-width: 0;
+  }
+
+  .rows :global(.value) {
+    font-weight: 600;
+    text-align: right;
+  }
+
+  .total {
+    color: var(--color-text-secondary);
+  }
+
+  @media (max-width: 960px) {
+    .rows :global(li) {
+      grid-template-columns: 20px minmax(0, 1fr) auto;
+    }
+
+    .rows :global(.value) {
+      grid-column: 3;
+      grid-row: 1;
+    }
+
+    .rows :global(li > select) {
+      grid-column: 2 / 4;
+    }
+
+    .rows :global(.paid) {
+      grid-column: 2 / 4;
+    }
+  }
+</style>

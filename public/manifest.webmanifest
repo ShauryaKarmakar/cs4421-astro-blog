@@ -26,7 +26,7 @@
         {
           "name": "statement",
           "accept": [
-            "text/csv", "text/comma-separated-values", "application/csv", "text/plain",
+            "application/pdf", ".pdf", "text/csv", "text/comma-separated-values", "application/csv", "text/plain",
             "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             "application/x-ofx", ".csv", ".txt", ".tsv", ".xlsx", ".ofx", ".qfx"
           ]

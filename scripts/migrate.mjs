@@ -21,6 +21,8 @@ const applicationTables = [
   'profiles',
   'transactions',
   'monthly_budgets',
+  'investments',
+  'investment_values',
 ];
 const legacyBudgetTable = 'monthly_category_budgets_legacy';
 const protectedTables = [...applicationTables, legacyBudgetTable];
@@ -43,6 +45,8 @@ const tableIntroducedBy = {
   profiles: '01_init.sql',
   transactions: '02_create_transactions.sql',
   monthly_budgets: '03_create_monthly_budgets.sql',
+  investments: '07_add_investments.sql',
+  investment_values: '07_add_investments.sql',
   [legacyBudgetTable]: '04_migrate_to_overall_monthly_budgets.sql',
 };
 
@@ -54,6 +58,7 @@ const tablesByMigration = {
     'monthly_budgets',
     legacyBudgetTable,
   ],
+  '07_add_investments.sql': ['investments', 'investment_values'],
 };
 
 // Columns every UniBudget table must have once its migration is recorded. This
@@ -65,6 +70,8 @@ const requiredColumns = {
   profiles: ['user_id', 'currency', 'timezone'],
   transactions: ['user_id', 'type', 'amount', 'category', 'transaction_date'],
   monthly_budgets: ['user_id', 'budget_month', 'base_amount'],
+  investments: ['user_id', 'name', 'type'],
+  investment_values: ['investment_id', 'value_date', 'invested', 'value'],
   [legacyBudgetTable]: ['user_id', 'category', 'budget_month', 'base_amount'],
 };
 

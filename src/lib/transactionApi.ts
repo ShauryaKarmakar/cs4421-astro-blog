@@ -1,3 +1,5 @@
+import { isValidDate } from './validDate';
+export { isValidDate };
 import { getSessionCookie, validateSession } from './session';
 
 export interface TransactionRow {
@@ -40,7 +42,6 @@ const transactionFields = new Set([
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const amountPattern = /^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/;
-const datePattern = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 export async function getTransactionUserId(request: Request): Promise<string | null> {
   const token = getSessionCookie(request);
@@ -152,33 +153,6 @@ export function parseTransactionInput(
   return { valid: true, value };
 }
 
-export function isValidDate(value: string): boolean {
-  const match = datePattern.exec(value);
-  if (!match) return false;
-
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  if (year < 1 || month < 1 || month > 12) return false;
-
-  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-  const daysInMonth = [
-    31,
-    leapYear ? 29 : 28,
-    31,
-    30,
-    31,
-    30,
-    31,
-    31,
-    30,
-    31,
-    30,
-    31,
-  ];
-
-  return day >= 1 && day <= daysInMonth[month - 1];
-}
 
 export function formatTransaction(row: TransactionRow) {
   return {

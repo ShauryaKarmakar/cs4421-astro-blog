@@ -39,6 +39,8 @@ const protectedTables = [
   'profiles',
   'transactions',
   'monthly_budgets',
+  'investments',
+  'investment_values',
   'monthly_category_budgets_legacy',
   'schema_migrations',
 ];
@@ -143,6 +145,7 @@ databaseDescribe('migration runner against disposable PostgreSQL', () => {
       '04_migrate_to_overall_monthly_budgets.sql',
       '05_add_recovery_code.sql',
       '06_add_bank_balance.sql',
+      '07_add_investments.sql',
     ]);
     expect(ledger.rows.every((row) => row.checksum?.length === 64)).toBe(true);
 
@@ -155,7 +158,7 @@ databaseDescribe('migration runner against disposable PostgreSQL', () => {
                 format('public.%I', t.table_name),
                 p.privilege_type
               )`,
-      [protectedTables.slice(0, 5), applicationPrivileges, roleName],
+      [protectedTables.slice(0, 7), applicationPrivileges, roleName],
     );
     expect(missingApplicationPrivileges.rows).toEqual([]);
 
@@ -219,7 +222,7 @@ databaseDescribe('migration runner against disposable PostgreSQL', () => {
     const rerunLedger = await applicationPool.query<{ count: string }>(
       'SELECT count(*)::text AS count FROM public.schema_migrations',
     );
-    expect(rerunLedger.rows[0].count).toBe('6');
+    expect(rerunLedger.rows[0].count).toBe('7');
   }, 60_000);
 
   it('refuses a changed migration checksum', async () => {
@@ -255,6 +258,7 @@ databaseDescribe('migration runner against disposable PostgreSQL', () => {
         '04_migrate_to_overall_monthly_budgets.sql',
         '05_add_recovery_code.sql',
         '06_add_bank_balance.sql',
+        '07_add_investments.sql',
       ]) {
         copyFileSync(join('migrations', name), join(directory, name));
       }
@@ -290,7 +294,8 @@ databaseDescribe('migration runner against disposable PostgreSQL', () => {
                 )`,
         [
           apiRoles,
-          protectedTables,
+          // Only the tables those four migrations create.
+          protectedTables.filter((name) => !name.startsWith('investment')),
           [...applicationPrivileges, 'TRUNCATE', 'REFERENCES', 'TRIGGER'],
         ],
       );

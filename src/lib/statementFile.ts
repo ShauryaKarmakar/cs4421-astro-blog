@@ -22,11 +22,24 @@ const unescapeText = (text: string): string =>
     return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
   });
 
-export async function readStatementFile(bytes: Uint8Array): Promise<Table[]> {
+/** Some banks put a few stray bytes before the PDF mark. */
+export const isPdf = (bytes: Uint8Array): boolean =>
+  new TextDecoder('latin1').decode(bytes.subarray(0, 1024)).includes('%PDF-');
+
+export async function readStatementFile(
+  bytes: Uint8Array,
+  password?: string,
+  kind: 'bank' | 'investments' = 'bank',
+): Promise<Table[]> {
   if (bytes.length === 0) throw new StatementError('This file is empty.');
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) return readWorkbook(bytes);
   if (bytes[0] === 0xd0 && bytes[1] === 0xcf) {
     throw new StatementError('This is an older Excel file (.xls). Open it, choose Save As, and pick .xlsx or CSV.');
+  }
+  if (isPdf(bytes)) {
+    const { linesFromPages, readPdf, tablesFromPages } = await import('./pdfStatement');
+    const pages = await readPdf(bytes, password);
+    return kind === 'bank' ? tablesFromPages(pages) : [linesFromPages(pages)];
   }
   const text = decodeText(bytes);
   if (/<OFX>/i.test(text)) return [readOfx(text)];

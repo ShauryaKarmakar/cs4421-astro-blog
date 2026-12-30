@@ -81,7 +81,6 @@ describe('readStatementFile', () => {
 
   it.each([
     [new Uint8Array(), /empty/],
-    [bytes('%PDF-1.7'), /PDF/],
     [new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]), /older Excel/],
     [new Uint8Array([0x50, 0x4b, 3, 4, 0, 0]), /could not be opened/],
     [zip({ 'xl/worksheets/sheet1.xml': ' '.repeat(31_000_000) }), /too large/],

@@ -33,6 +33,16 @@ const account = await pool.query<{
 );
 const currency = await getAccountCurrency(userId);
 const needsRecoveryCode = !account.rows[0]?.has_code;
+const invested = await pool.query<{ total: string | null }>(
+  `SELECT sum(latest.value)::text AS total
+   FROM investments i
+   CROSS JOIN LATERAL (
+     SELECT value FROM investment_values WHERE investment_id = i.id ORDER BY value_date DESC LIMIT 1
+   ) latest
+   WHERE i.user_id = $1`,
+  [userId],
+);
+const investmentsText = invested.rows[0]?.total && formatCurrencyAmount(invested.rows[0].total, currency);
 const { bank_balance: bankBalance, bank_balance_date: bankBalanceDate } = account.rows[0] ?? {};
 const bankBalanceText = bankBalance &&
   `${bankBalance.startsWith('-') ? '−' : ''}${formatCurrencyAmount(bankBalance.replace('-', ''), currency)}`;
@@ -108,6 +118,12 @@ const bankBalanceDay = bankBalanceDate && new Intl.DateTimeFormat('en-GB', {
               : <span>Add your bank balance to see how much you have.</span>}
             <a class="button-quiet" href="/transactions/import">{bankBalanceText ? 'Update' : 'Add balance'}</a>
           </p>
+          {investmentsText && (
+            <p class="notice bank-balance">
+              <span>Your investments: <strong>{investmentsText}</strong></span>
+              <a class="button-quiet" href="/investments">View</a>
+            </p>
+          )}
           <div id="dashboard-load-state" class="dashboard-load-state" role="status" aria-live="polite">
             <span id="dashboard-load-message">Loading your transaction data…</span>
             <button id="dashboard-retry" class="button-secondary" type="button" hidden>Try again</button>

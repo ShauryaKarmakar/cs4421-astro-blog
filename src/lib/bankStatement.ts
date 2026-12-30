@@ -43,12 +43,16 @@ export interface Statement {
   monthFirst: boolean;
   /** Every date works both as day/month and as month/day. */
   dateOrderUnsure: boolean;
+  /** How often the amounts do not add up to the next printed balance. Null without balances. */
+  balanceGaps: number | null;
 }
 
 /** A problem worded for the person who chose the file. */
 export class StatementError extends Error {
   /** The currency the file is in, when that is the problem. */
   currency?: string;
+  /** Set when the file is locked. */
+  needsPassword?: boolean;
   /** The file's contents, when the person could point at the columns. */
   table?: Table;
 }
@@ -92,15 +96,12 @@ function splitCsv(text: string, separator: string): string[][] {
 export function splitTables(source: string): Table[] {
   const text = source.replace(/^\uFEFF/, '').replace(/^sep=.\r?\n/i, '');
   if (!text.trim()) throw new StatementError('This file is empty.');
-  if (text.startsWith('%PDF')) {
-    throw new StatementError('This is a PDF. Please download the statement as a CSV or Excel file instead.');
-  }
   return [',', ';', '\t', '|'].map((separator) => splitCsv(text, separator));
 }
 
 const plain = (text: string): string =>
   text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC');
-const headingOf = (cell: string): string =>
+export const headingOf = (cell: string): string =>
   plain(cell).replace(/\(.*?\)|[*:]\w*/g, ' ').replace(/[^\p{L}\p{N}/]+/gu, ' ').trim();
 
 const DATE_HEADINGS = [
@@ -121,9 +122,9 @@ const TEXT_HEADING = new RegExp(
 const AMOUNT_HEADING =
   /^(?:(?:transaction )?amount\b(?! currency).*|betrag|umsatz|montant|importe|monto|valor|importo|bedrag|kwota(?: operacji)?|belopp|belob|beløb|maara|castka|osszeg|tutar|quantia|сумма|金额|金額|交易金额|금액)$/u;
 const DEBIT_HEADING =
-  /^(?:debits?(?: am(?:oun)?t)?|paid out|money out|withdrawals?(?: am(?:oun)?t)?|spent|soll|ausgaben?|debito|cargos?|dare|uscite|af|obciazenia|ut(?: fra konto)?|borc|расход|支出(?:金额)?|お支払金額|お引出し|출금)$/u;
+  /^(?:debits?(?: am(?:oun)?t)?|paid out|money out|payments? out|payments? made|withdrawals?(?: am(?:oun)?t)?|spent|soll|ausgaben?|debito|cargos?|dare|uscite|af|obciazenia|ut(?: fra konto)?|borc|расход|支出(?:金额)?|お支払金額|お引出し|출금)$/u;
 const CREDIT_HEADING =
-  /^(?:credits?(?: am(?:oun)?t)?|paid in|money in|lodgements?|deposits?(?: am(?:oun)?t)?|received|haben|einnahmen?|credito|abonos?|avere|entrate|bij|uznania|inn?(?: pa konto)?|alacak|приход|收入(?:金额)?|お預り金額|お預入れ|입금)$/u;
+  /^(?:credits?(?: am(?:oun)?t)?|paid in|money in|payments? in|payments? received|lodgements?|deposits?(?: am(?:oun)?t)?|received|haben|einnahmen?|credito|abonos?|avere|entrate|bij|uznania|inn?(?: pa konto)?|alacak|приход|收入(?:金额)?|お預り金額|お預入れ|입금)$/u;
 const BALANCE_HEADING =
   /^(?:(?:running|account|closing|available|ledger)? ?bal(?:ance)?|saldos?(?: .*)?|solde|kontostand|zostatek|zustatek|egyenleg|bakiye|остаток|余额|账户余额|残高|差引残高|잔액)$/u;
 
@@ -139,7 +140,7 @@ interface Columns extends ColumnChoice {
   own: boolean;
 }
 
-function findColumns(cells: readonly string[]): Columns | null {
+export function findColumns(cells: readonly string[]): Columns | null {
   const headings = cells.map(headingOf);
   const find = (pattern: RegExp) => headings.findIndex((heading) => pattern.test(heading));
   const date = DATE_HEADINGS.map((name) => headings.indexOf(name)).find((at) => at >= 0) ?? find(DATE_WORD);
@@ -191,7 +192,7 @@ function calendarDate(year: number, month: number, day: number): string | null {
 
 const numericDate = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?!\d)/;
 
-function parseDate(value: string, monthFirst: boolean): string | null {
+export function parseDate(value: string, monthFirst: boolean): string | null {
   const yearFirst = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)/.exec(value) ?? /^((?:19|20)\d{2})(\d{2})(\d{2})(?!\d)/.exec(value);
   if (yearFirst) return calendarDate(Number(yearFirst[1]), Number(yearFirst[2]), Number(yearFirst[3]));
   const fullYear = (year: string) => Number(year) + (year.length === 2 ? 2000 : 0);
@@ -212,7 +213,7 @@ function parseDate(value: string, monthFirst: boolean): string | null {
 }
 
 /** Signed cents, or null when the text is not clearly an amount of money. */
-function parseCents(value: string): bigint | null {
+export function parseCents(value: string): bigint | null {
   let text = value.replace(/[−–]/g, '-').replace(/[\s\u00a0\u202f'’]/g, '');
   let negative = false;
   const marker = /\d\.?(DR|CR)$/i.exec(text);
@@ -303,7 +304,7 @@ export function readTables(tables: readonly Table[], options: ReadOptions = {}):
   if (!columns) {
     const error = new StatementError('UniBudget does not recognise this file’s columns.');
     if (lines.length > 0 && lines[0].length > 1) error.table = lines;
-    else error.message += ' It needs a date and an amount. Is it a CSV or Excel file from your bank?';
+    else error.message += ' It needs a date and an amount. Is it a statement from your bank?';
     throw error;
   }
   const found = columns;
@@ -331,6 +332,7 @@ export function readTables(tables: readonly Table[], options: ReadOptions = {}):
   const skipped = { notCompleted: 0, otherCurrency: 0, otherAccount: 0, unreadable: 0 };
   const rows: StatementRow[] = [];
   let foreign: string | undefined;
+  const running: { change: bigint; balance: bigint | null }[] = [];
   const balances: { at: string; date: string; cents: bigint; change: bigint }[] = [];
 
   for (const cells of body) {
@@ -373,6 +375,7 @@ export function readTables(tables: readonly Table[], options: ReadOptions = {}):
     }
 
     const balance = at(found.balance) ? parseCents(at(found.balance)) : null;
+    running.push({ change: cents, balance });
     if (balance !== null) {
       const posted = at(found.posted);
       const day = parseDate(posted, monthFirst) ?? date;
@@ -411,7 +414,25 @@ export function readTables(tables: readonly Table[], options: ReadOptions = {}):
     columns: { date, description, amount, debit, credit, balance },
     monthFirst,
     dateOrderUnsure,
+    balanceGaps: countBalanceGaps(running),
   };
+}
+
+function countBalanceGaps(lines: readonly { change: bigint; balance: bigint | null }[]): number | null {
+  if (lines.filter(({ balance }) => balance !== null).length < 2) return null;
+  const count = (ordered: typeof lines) => {
+    let expected: bigint | null = null;
+    let gaps = 0;
+    for (const { change, balance } of ordered) {
+      if (expected !== null) expected += change;
+      if (balance === null) continue;
+      if (expected !== null && expected !== balance) gaps += 1;
+      expected = balance;
+    }
+    return gaps;
+  };
+  // Statements run either way: oldest first or newest first.
+  return Math.min(count(lines), count([...lines].reverse()));
 }
 
 /** The reading of the file that looks most like a table, for a person to check. */
