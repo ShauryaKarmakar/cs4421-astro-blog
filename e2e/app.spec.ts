@@ -59,6 +59,8 @@ test('every private page needs a login', async ({ page }) => {
 test('log out, then log in with the right password only', async () => {
   await first.goto('/dashboard');
   await first.locator('#workspace-signout-form button').click();
+  // Opening the next page sooner would cancel the log-out.
+  await expect(first).toHaveURL(/\/login$/);
   await first.goto('/dashboard');
   await expect(first).toHaveURL(/\/login$/);
   await first.fill('#email', 'first@example.com');
