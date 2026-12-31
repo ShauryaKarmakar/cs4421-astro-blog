@@ -90,6 +90,19 @@ const hasSession = hasAccounts && Astro.cookies.has('session');
 		</ul>
 	</section>
 
+	{
+		hasAccounts && (
+			<section class="planner" aria-labelledby="planner-heading">
+				<h2 id="planner-heading">Will your money last the semester?</h2>
+				<p>
+					Enter what you have, what is coming in and what you must pay. See how much you can
+					spend each week. You do not need an account.
+				</p>
+				<a class="button-secondary" href="/planner">Plan your semester</a>
+			</section>
+		)
+	}
+
 	<section aria-labelledby="posts-heading">
 		<div class="section-heading">
 			<h2 id="posts-heading">From the blog</h2>
@@ -198,6 +211,13 @@ const hasSession = hasAccounts && Astro.cookies.has('session');
 
 	.features p {
 		margin: 8px 0 0;
+		color: var(--color-text-secondary);
+		font-size: 1rem;
+	}
+
+	.planner p {
+		max-width: 60ch;
+		margin: 12px 0 20px;
 		color: var(--color-text-secondary);
 		font-size: 1rem;
 	}

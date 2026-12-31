@@ -10,12 +10,13 @@ const hasSession = showAccountLink && Astro.cookies.has('session');
 ---
 
 <header>
-	<nav aria-label="Primary">
-		<a class="brand" href="/">
+	<nav aria-label="Primary" class:list={[{ 'has-accounts': showAccountLink }]}>
+		<a class="brand" href="/" aria-label={SITE_TITLE}>
 			<img src="/favicon.svg" alt="" width="32" height="32" />
 			<span>{SITE_TITLE}</span>
 		</a>
 		<div class="internal-links">
+			{showAccountLink && <HeaderLink href="/planner">Planner</HeaderLink>}
 			<HeaderLink href="/blog/">Writing</HeaderLink>
 			<HeaderLink href="/about/">About</HeaderLink>
 			{
@@ -87,6 +88,14 @@ const hasSession = showAccountLink && Astro.cookies.has('session');
 		min-height: 40px;
 		margin-left: 8px;
 		padding: 0 16px;
+		white-space: nowrap;
+	}
+
+	@media (max-width: 560px) {
+		/* The footer has this link too. */
+		.has-accounts .internal-links :global(a[href='/about/']) {
+			display: none;
+		}
 	}
 
 	@media (max-width: 480px) {
@@ -106,6 +115,12 @@ const hasSession = showAccountLink && Astro.cookies.has('session');
 		.internal-links > .button-primary {
 			margin-left: 4px;
 			padding: 0 12px;
+		}
+	}
+
+	@media (max-width: 420px) {
+		.has-accounts .brand span {
+			display: none;
 		}
 	}
 

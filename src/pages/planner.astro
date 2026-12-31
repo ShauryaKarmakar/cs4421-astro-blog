@@ -1,0 +1,329 @@
+---
+import CurrencySelect from '@/components/CurrencySelect.astro';
+import PageLayout from '@/layouts/PageLayout.astro';
+import { APP_CURRENCY } from '@/lib/currencyFormatting';
+import '@/styles/app.css';
+
+const lists = [
+  { id: 'income', title: 'Money coming in', hint: 'Everything you expect until the last day, such as wages, a grant or money from family.', add: 'Add money coming in' },
+  { id: 'costs', title: 'Costs to pay', hint: 'Everything you must pay until the last day. For rent, enter all the months together.', add: 'Add a cost' },
+];
+---
+
+<PageLayout
+  title="Semester planner - UniBudget"
+  description="See how much you can spend each week until the end of the semester. Free, without an account."
+  wide
+>
+  <div class="auth-page planner">
+    <header>
+      <h1>Will my money last?</h1>
+      <p class="muted">Enter what you have and what you must pay. See what you can spend each week. Nothing you type is saved or sent.</p>
+    </header>
+
+    <div class="columns">
+      <form id="planner-form" class="panel" novalidate>
+        <div class="pair">
+          <div class="field">
+            <label for="now">Money you have now</label>
+            <input id="now" type="number" min="0" max="9999999999.99" step="0.01" inputmode="decimal" placeholder="0.00" aria-describedby="form-error" />
+          </div>
+          <div class="field">
+            <label for="last-day">Last day of the semester</label>
+            <input id="last-day" type="date" aria-describedby="form-error" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="currency">Currency</label>
+          <CurrencySelect id="currency" selected={APP_CURRENCY} />
+        </div>
+
+        {lists.map(({ id, title, hint, add }) => (
+          <fieldset id={id}>
+            <legend>{title}</legend>
+            <p class="muted">{hint}</p>
+            <ul class="rows"></ul>
+            <button class="button-secondary add" type="button">{add}</button>
+          </fieldset>
+        ))}
+
+        <div class="pair">
+          <div class="field">
+            <label for="usual">What you usually spend in a week <span class="optional">(optional)</span></label>
+            <input id="usual" type="number" min="0" max="9999999999.99" step="0.01" inputmode="decimal" placeholder="0.00" aria-describedby="form-error" />
+          </div>
+          <div class="field">
+            <label for="price">Can I afford this? Its price <span class="optional">(optional)</span></label>
+            <input id="price" type="number" min="0" max="9999999999.99" step="0.01" inputmode="decimal" placeholder="0.00" aria-describedby="form-error" />
+          </div>
+        </div>
+      </form>
+
+      <section class="panel result" aria-labelledby="result-title">
+        <h2 id="result-title">Your plan</h2>
+        <p id="form-error" class="message error" role="alert"></p>
+        <div id="result" role="status">
+          <p id="hint" class="muted">Enter the money you have now and the last day of the semester.</p>
+          <div id="answer" hidden>
+            <p id="lead"></p>
+            <p id="amount" class="money"></p>
+            <p id="period" class="muted"></p>
+            <p id="usual-result"></p>
+            <p id="price-result"></p>
+          </div>
+        </div>
+        <p class="muted small">The plan does not check the order of dates. If a large cost comes before your next money, keep enough aside for it.</p>
+      </section>
+    </div>
+  </div>
+
+  <template id="row-template">
+    <li>
+      <input class="name" type="text" maxlength="60" placeholder="Name" aria-label="Name (optional)" />
+      <input class="amount" type="number" min="0" max="9999999999.99" step="0.01" inputmode="decimal" placeholder="0.00" aria-label="Amount" aria-describedby="form-error" />
+      <button class="icon-button danger" type="button" aria-label="Remove">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      </button>
+    </li>
+  </template>
+</PageLayout>
+
+<script>
+  import { currencyForRegion } from '@/lib/currencies';
+  import { formatCurrencyCents } from '@/lib/currencyFormatting';
+  import { daysLeft, parseCents, planSemester } from '@/lib/semesterPlan';
+
+  const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const form = byId<HTMLFormElement>('planner-form');
+  const currency = byId<HTMLSelectElement>('currency');
+  const lastDay = byId<HTMLInputElement>('last-day');
+  const error = byId('form-error');
+  const template = byId<HTMLTemplateElement>('row-template');
+
+  // Start from the currency of the country in the browser's language, such as en-IE.
+  const region = new Intl.Locale(navigator.language).region;
+  const guess = region && currencyForRegion(region);
+  if (guess) currency.value = guess;
+
+  /** Today where the person is. */
+  function today(): string {
+    const date = new Date();
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
+  }
+  lastDay.min = today();
+
+  class InputError extends Error {}
+
+  /** The amount in a field, or undefined when it is empty. */
+  function read(input: HTMLInputElement): bigint | undefined {
+    if (!input.value && !input.validity.badInput) return undefined;
+    const cents = parseCents(input.value);
+    if (cents === null) input.setAttribute('aria-invalid', 'true');
+    if (cents === null) throw new InputError('Enter each amount as a number of zero or more, with at most two decimals.');
+    return cents;
+  }
+
+  const readList = (id: string): bigint[] =>
+    [...document.querySelectorAll<HTMLInputElement>(`#${id} .amount`)].map((input) => read(input) ?? 0n);
+
+  function show(id: string, text: string): void {
+    byId(id).textContent = text;
+    byId(id).hidden = !text;
+  }
+
+  function update(): void {
+    form.querySelectorAll('[aria-invalid]').forEach((input) => input.removeAttribute('aria-invalid'));
+    error.textContent = '';
+    byId('answer').hidden = true;
+    byId('hint').hidden = false;
+    const money = (cents: bigint) => formatCurrencyCents(cents, currency.value);
+
+    try {
+      const now = read(byId('now'));
+      const income = readList('income');
+      const costs = readList('costs');
+      const usual = read(byId('usual'));
+      const price = read(byId('price'));
+      if (lastDay.validity.badInput || (lastDay.value && daysLeft(today(), lastDay.value) === null)) {
+        lastDay.setAttribute('aria-invalid', 'true');
+        throw new InputError('Choose a last day that is today or later.');
+      }
+      if (now === undefined || !lastDay.value) return;
+
+      const plan = planSemester({ now, income, costs, today: today(), lastDay: lastDay.value, currency: currency.value, usual, price });
+      if (!plan) return;
+
+      const short = plan.left < 0n;
+      const underWeek = plan.days < 7;
+      const rate = underWeek ? '' : ' a week';
+      show('lead', short ? 'You are short by' : 'You can spend');
+      show('amount', short ? money(-plan.left) : `${money(plan.perWeek)}${rate}`);
+      byId('amount').classList.toggle('short', short);
+      const until = new Intl.DateTimeFormat('en-IE', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(lastDay.value));
+      show('period', `${plan.days} ${plan.days === 1 ? 'day' : 'days'}, until ${until}. ${
+        short ? 'Your costs are more than your money.' : `${money(plan.left)} is left after your costs.`}`);
+
+      show('usual-result', plan.end === null || usual === undefined ? '' : plan.end < 0n
+        ? `If you spend ${money(usual)} a week, you will be ${money(-plan.end)} short.`
+        : `If you spend ${money(usual)} a week, you will have ${money(plan.end)} left.`);
+
+      const after = plan.afterBuying;
+      show('price-result', !after || price === undefined ? '' : after.left < 0n
+        ? `You cannot afford ${money(price)}. You would be ${money(-after.left)} short.`
+        : `If you buy something for ${money(price)}, you can spend ${money(after.perWeek)}${rate}${underWeek ? ' until the last day' : ''}.`);
+      byId('answer').hidden = false;
+      byId('hint').hidden = true;
+    } catch (problem) {
+      if (!(problem instanceof InputError)) throw problem;
+      error.textContent = problem.message;
+      byId('hint').hidden = true;
+    }
+  }
+
+  function addRow(list: Element, focus: boolean): void {
+    const row = template.content.cloneNode(true) as DocumentFragment;
+    const name = row.querySelector<HTMLInputElement>('.name');
+    list.querySelector('.rows')?.append(row);
+    if (focus) name?.focus();
+  }
+
+  for (const id of ['income', 'costs']) {
+    const list = byId(id);
+    addRow(list, false);
+    const add = list.querySelector<HTMLButtonElement>('.add')!;
+    add.addEventListener('click', () => addRow(list, true));
+    list.querySelector('.rows')!.addEventListener('click', (event) => {
+      const remove = (event.target as Element).closest('button');
+      if (!remove) return;
+      remove.closest('li')?.remove();
+      add.focus();
+      update();
+    });
+  }
+
+  form.addEventListener('input', update);
+  form.addEventListener('submit', (event) => event.preventDefault());
+  // A browser can fill the fields in again after going back to the page.
+  window.addEventListener('pageshow', update);
+</script>
+
+<style>
+  .planner {
+    display: grid;
+    box-sizing: border-box;
+    gap: 28px;
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+
+  header p {
+    max-width: 62ch;
+    margin-top: 10px;
+  }
+
+  .columns {
+    display: grid;
+    align-items: start;
+    gap: 20px;
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+
+  form {
+    display: grid;
+    gap: 24px;
+  }
+
+  .pair {
+    display: grid;
+    align-items: end;
+    gap: 16px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  legend {
+    padding: 0;
+    color: var(--color-text-primary);
+    font-weight: 600;
+  }
+
+  .rows {
+    display: grid;
+    margin: 12px 0;
+    padding: 0;
+    gap: 10px;
+    list-style: none;
+  }
+
+  .rows :global(li) {
+    display: grid;
+    align-items: center;
+    gap: 8px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 8.5rem) 40px;
+  }
+
+  .planner :global(input[aria-invalid]) {
+    border-color: var(--color-danger);
+  }
+
+  .result {
+    position: sticky;
+    top: 84px;
+  }
+
+  #result {
+    margin: 12px 0 16px;
+  }
+
+  #amount {
+    margin: 2px 0 6px;
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  #amount.short {
+    color: var(--color-danger);
+  }
+
+  #usual-result,
+  #price-result {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .small {
+    font-size: 0.875rem;
+  }
+
+  @media (max-width: 860px) {
+    .columns {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .result {
+      position: static;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .pair {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .rows :global(li) {
+      gap: 6px;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 6.5rem) 40px;
+    }
+  }
+</style>
